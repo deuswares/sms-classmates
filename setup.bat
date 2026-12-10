@@ -217,7 +217,14 @@ findstr /I /C:"ALLOWED_ORIGIN" secret_list.txt >nul 2>&1
 if not errorlevel 1 set HAVE_ORIGIN=1
 del secret_list.txt
 if "%HAVE_KEY%"=="1" (
-  echo SMSIR_API_KEY is already set; skipping.
+  echo SMSIR_API_KEY is already set.
+  echo Press Enter to keep it, or type a new key to replace it.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Read-Host -AsSecureString 'Enter a new sms.ir API key, or press Enter to keep the current one'; $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); $p = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); if ([string]::IsNullOrWhiteSpace($p)) { Write-Host 'Keeping the current API key.'; exit 0 }; $ok = $false; for ($i = 1; $i -le 3; $i++) { $p | npx -y wrangler secret put SMSIR_API_KEY; if ($LASTEXITCODE -eq 0) { $ok = $true; break }; if ($i -lt 3) { Write-Host 'Saving the API key failed; retrying in 5 seconds...'; Start-Sleep -Seconds 5 } }; if ($ok) { exit 0 } else { exit 1 }"
+if errorlevel 1 (
+  echo Error: failed to save the API key.
+  pause
+  exit /b 1
+)
 ) else (
   echo Enter the API key; it is not shown on screen and is not saved anywhere.
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Read-Host -AsSecureString 'Enter your sms.ir API key'; $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); $p = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); if ([string]::IsNullOrWhiteSpace($p)) { Write-Host 'The key is empty; setup stopped.'; exit 1 }; $ok = $false; for ($i = 1; $i -le 3; $i++) { $p | npx -y wrangler secret put SMSIR_API_KEY; if ($LASTEXITCODE -eq 0) { $ok = $true; break }; if ($i -lt 3) { Write-Host 'Saving the API key failed; retrying in 5 seconds...'; Start-Sleep -Seconds 5 } }; if ($ok) { exit 0 } else { exit 1 }"

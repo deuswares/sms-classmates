@@ -97,6 +97,20 @@ If you are on Windows, you do not need the manual steps; `setup.bat` does everyt
 | Failed to enable Pages automatically | Enable it manually: repo → Settings → Pages → Deploy from a branch. If Pages was already enabled, ignore this warning. |
 | `Error: Worker URL not found.` | Look at `wrangler_deploy.txt`; the deploy may have failed. |
 
+## Updating saved values later with `update-settings.bat`
+
+Run `update-settings.bat` in the project folder whenever you need to change something you registered earlier. It shows the secrets saved on the Worker, then offers a menu:
+
+1. **sms.ir API key** — the new key is tested against sms.ir (it only reads your account credit; it sends no SMS) before it is saved. If the key is rejected, it asks whether to save it anyway.
+2. **Sender line number** — digits only, as before.
+3. **Broadcast password** — empty means open broadcast; leaving it empty asks whether to delete the saved password.
+4. **Allowed site origin** — must be origin-only, e.g. `https://deuswares.github.io`.
+5. **Redeploy the Worker** — picks up changes to `worker.js` and regenerates `config.js`.
+6. **Test the Worker** — checks that it answers and shows the member count.
+0. **Exit**
+
+It never prints a secret value on screen, and it never touches GitHub Pages.
+
 ## Manual setup — Path A: Cloudflare Worker + KV (recommended)
 
 ### With the dashboard (nothing to install)
@@ -246,6 +260,8 @@ The `message` field contains a success message in Persian.
 | The commit step fails with "nothing added to commit" | The check only matched "nothing to commit". Fixed in v2.10: it now matches both wordings, the commit log is written to the temp folder instead of the project folder, and the push first merges any commits the remote already has. `publish-pages.bat` was also hardened (runs from its own folder, no delayed expansion, same Pages flow as `setup.bat`). |
 | The site shows 404 after a successful push | GitHub Pages was not enabled. Fixed in v2.11: `setup.bat` and `publish-pages.bat` now check whether Pages is already on, and retry the enable call once after 15 seconds if the first attempt fails; if it still fails they print the real API error. If it still does not work, enable it manually: repo Settings > Pages > Build and deployment > Source: Deploy from a branch > Branch: main, /(root) > Save, then wait a few minutes. |
 | Local helper files (.wrangler/, wrangler_deploy.txt, worker-url.txt, ...) were committed to the repo | They are only needed on your machine. Fixed in v2.11: a `.gitignore` keeps them out, and the scripts remove them from the repo on the next run. No secret was in them (the wrangler account file only holds the account id and name). |
+| Sending fails with "کلید وب سرویس نامعتبر است" (invalid API key) | The `SMSIR_API_KEY` Worker secret is wrong — it was typed or pasted incorrectly, or it is a different credential from the sms.ir panel. Fixed in v2.12: when the key is already set, `setup.bat` now asks whether to keep it or replace it (press Enter to keep, or type a new key). Copy the key exactly from the sms.ir panel, Developers section, with no extra spaces. You can also delete the secret first (`npx -y wrangler secret delete SMSIR_API_KEY`) and rerun setup. |
+| The site loads but the member list is empty without a VPN | The Worker lives on `*.workers.dev`, which is often unreachable from Iranian networks without a VPN, while GitHub Pages still loads. The Worker and the site are fine — the connection to `workers.dev` is the problem. Workaround: keep the VPN on. Robust fix: attach a custom domain to the Worker (Cloudflare Workers → Custom Domains); the site then uses that domain instead of `workers.dev`. |
 | "Iranian mobile must start with 09 and be 11 digits" | Enter the number as `09123456789`; `+98` and `0098` forms are also accepted. |
 | Member list is empty / does not load | Is the Worker URL in Settings correct? Did you deploy the Worker and bind the KV namespace to it? |
 | `kv_not_configured` error | The KV namespace is not bound to the Worker; do step 4 of Path A. |
