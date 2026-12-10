@@ -544,6 +544,72 @@
       });
   }
 
+  /* ---------- service status check ---------- */
+
+  function setStatusBusy(busy) {
+    var btn = $("check-status");
+    btn.disabled = busy;
+    btn.textContent = busy ? "در حال بررسی…" : "بررسی وضعیت سرویس";
+  }
+
+  function statusRow(ok, label, detail) {
+    return '<div class="status-row ' + (ok ? "ok" : "bad") + '">' +
+      '<span class="status-mark">' + (ok ? "✓" : "✗") + "</span>" +
+      "<span>" + label + (detail ? ' — <span class="muted">' + detail + "</span>" : "") + "</span></div>";
+  }
+
+  function onCheckStatus() {
+    var settings = loadSettings();
+    var base = workerBase(settings);
+    var list = $("status-list");
+    var errEl = $("status-error");
+    errEl.hidden = true;
+    list.hidden = true;
+    if (!base) {
+      errEl.textContent = "آدرس Worker وارد نشده؛ اول آن را در بخش تنظیمات (پایین صفحه) وارد کن.";
+      errEl.hidden = false;
+      return;
+    }
+    setStatusBusy(true);
+    fetch(base + "/status")
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+      .then(function (res) {
+        setStatusBusy(false);
+        if (!res.data.ok) {
+          errEl.textContent = workerErrorText(res.data, "بررسی وضعیت انجام نشد (HTTP " + res.status + ")");
+          errEl.hidden = false;
+          return;
+        }
+        var d = res.data;
+        var html = "";
+        html += statusRow(true, "آدرس Worker", "پاسخ می‌دهد — " + fa(d.members) + " عضو");
+        if (!d.apiKeyConfigured) {
+          html += statusRow(false, "کلید API", "ثبت نشده است");
+        } else if (d.apiKeyValid === true) {
+          html += statusRow(true, "کلید API", "معتبر است");
+        } else if (d.apiKeyValid === false) {
+          html += statusRow(false, "کلید API", "نامعتبر است — صاحب سایت باید کلید درست را ثبت کند");
+        } else {
+          var why = d.smsirError === "smsir_unreachable"
+            ? "ارتباط با sms.ir برقرار نشد"
+            : "پاسخ غیرمنتظره از sms.ir";
+          html += statusRow(false, "کلید API", why);
+        }
+        html += statusRow(
+          !!d.lineConfigured,
+          "شماره خط فرستنده",
+          d.lineConfigured ? "ثبت شده است" : "ثبت نشده است"
+        );
+        list.innerHTML = html;
+        list.hidden = false;
+      })
+      .catch(function (err) {
+        setStatusBusy(false);
+        errEl.textContent = "ارتباط با Worker برقرار نشد: " + err.message + " — اگر VPN خاموش است، ممکن است آدرس Worker از این شبکه در دسترس نباشد.";
+        errEl.hidden = false;
+      });
+  }
+
   function onSend() {
     showError("");
     var built = buildBroadcast();
@@ -577,6 +643,7 @@
     $("refresh-members").addEventListener("click", loadMembers);
     $("message").addEventListener("input", updateStats);
     $("send-button").addEventListener("click", onSend);
+    $("check-status").addEventListener("click", onCheckStatus);
     $("send-with-password").addEventListener("click", onSendWithPassword);
     $("clear-history").addEventListener("click", function () {
       saveHistory([]);

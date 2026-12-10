@@ -1,8 +1,9 @@
 ﻿@echo off
-setlocal
-cd /d "%~dp0"
+rem update-settings.bat - change the values saved on the Worker later.
+rem If this file is not in the project folder, it asks for the folder path.
 chcp 65001 >nul
-title Update Settings - SMS Classmates Site
+cd /d "%~dp0"
+setlocal
 
 echo ============================================================
 echo   Update Settings - SMS Classmates Site
@@ -15,12 +16,22 @@ echo The API key is tested before it is saved, so a wrong key
 echo is caught here instead of at send time.
 echo.
 
-if not exist wrangler.toml (
-  echo Error: wrangler.toml was not found in this folder.
-  echo Put this file in the project folder (next to wrangler.toml) and run it again.
-  pause
-  exit /b 1
-)
+if exist wrangler.toml goto :have_project
+echo This file must run in the project folder (next to wrangler.toml),
+echo but wrangler.toml was not found in this folder.
+echo If you copied this file somewhere else, enter the project folder now.
+set /p PROJECT_DIR=Project folder path:
+if "%PROJECT_DIR%"=="" goto :no_project
+if "%PROJECT_DIR:~-1%"=="\" set "PROJECT_DIR=%PROJECT_DIR:~0,-1%"
+if not exist "%PROJECT_DIR%\wrangler.toml" goto :no_project
+cd /d "%PROJECT_DIR%"
+goto :have_project
+:no_project
+echo Error: wrangler.toml was not found in that folder either.
+echo Copy this file into the project folder (next to wrangler.toml) and run it again.
+pause
+exit /b 1
+:have_project
 
 where node >nul 2>&1
 if errorlevel 1 (

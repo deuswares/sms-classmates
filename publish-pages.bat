@@ -1,8 +1,9 @@
 ﻿@echo off
-setlocal
-cd /d "%~dp0"
+rem publish-pages.bat - GitHub Pages only: commit, push, enable Pages.
+rem If this file is not in the project folder, it asks for the folder path.
 chcp 65001 >nul
-title Publish to GitHub Pages - SMS Classmates Site
+cd /d "%~dp0"
+setlocal
 
 echo ============================================================
 echo   Publish to GitHub Pages - SMS Classmates Site
@@ -15,12 +16,22 @@ echo   - enables GitHub Pages
 echo It does not touch Cloudflare or the Worker.
 echo.
 
-if not exist index.html (
-  echo Error: index.html was not found in this folder.
-  echo Put this file in the project folder (next to index.html) and run it again.
-  pause
-  exit /b 1
-)
+if exist index.html goto :have_project
+echo This file must run in the project folder (next to index.html),
+echo but index.html was not found in this folder.
+echo If you copied this file somewhere else, enter the project folder now.
+set /p PROJECT_DIR=Project folder path:
+if "%PROJECT_DIR%"=="" goto :no_project
+if "%PROJECT_DIR:~-1%"=="\" set "PROJECT_DIR=%PROJECT_DIR:~0,-1%"
+if not exist "%PROJECT_DIR%\index.html" goto :no_project
+cd /d "%PROJECT_DIR%"
+goto :have_project
+:no_project
+echo Error: index.html was not found in that folder either.
+echo Copy this file into the project folder (next to index.html) and run it again.
+pause
+exit /b 1
+:have_project
 
 where git >nul 2>&1
 if errorlevel 1 (

@@ -68,6 +68,51 @@ main { padding: 1.5rem 0 2rem; }
   font-weight: 700;
 }
 
+/* Accordion sections (details) — closed by default, open on tap */
+details.card summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+details.card summary::-webkit-details-marker { display: none; }
+details.card summary .summary-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  flex: 1;
+}
+details.card summary::after {
+  content: "";
+  border: 0.35rem solid transparent;
+  border-top-color: var(--muted);
+  margin-top: 0.35rem;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+details.card[open] summary { margin-bottom: 1rem; }
+details.card[open] summary::after { transform: rotate(180deg); }
+
+/* Service status check */
+.status-check {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--card-border);
+}
+.status-list { margin-top: 0.75rem; }
+.status-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--card-border);
+}
+.status-row:first-child { border-top: none; }
+.status-mark { font-weight: 900; flex-shrink: 0; }
+.status-row.ok .status-mark { color: var(--success); }
+.status-row.bad .status-mark { color: var(--danger); }
+
 .muted { color: var(--muted); }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0.5rem 0 0; }
 .error { color: var(--danger); font-weight: 700; margin: 0.75rem 0 0; }

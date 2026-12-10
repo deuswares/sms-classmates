@@ -20,8 +20,8 @@
 
   <main class="container">
     <!-- Registration -->
-    <section class="card" id="register-section" aria-labelledby="register-title">
-      <h2 id="register-title">۱. ثبت‌نام</h2>
+    <details class="card" id="register-section" aria-labelledby="register-title">
+      <summary><span class="summary-title" id="register-title">۱. ثبت‌نام</span></summary>
       <p class="muted">نام و شماره موبایلت را وارد کن تا عضو شوی و خبرها را با پیامک بگیری.</p>
       <div class="register-form">
         <label class="field-label" for="reg-name">نام و نام خانوادگی</label>
@@ -32,7 +32,7 @@
       </div>
       <p class="error" id="register-error" role="alert" hidden></p>
       <div class="result" id="register-result" aria-live="polite" hidden></div>
-    </section>
+    </details>
 
     <!-- Members -->
     <section class="card" id="members-section" aria-labelledby="members-title">
@@ -40,7 +40,7 @@
       <div class="picker-toolbar">
         <button type="button" class="btn btn-ghost" id="refresh-members">به‌روزرسانی فهرست</button>
       </div>
-      <p class="muted" id="members-hint" hidden>برای دیدن فهرست اعضا، اول آدرس Worker را در بخش تنظیمات وارد کن.</p>
+      <p class="muted" id="members-hint" hidden>برای دیدن فهرست اعضا، اول آدرس Worker را در بخش تنظیمات (پایین صفحه) وارد کن.</p>
       <p class="muted" id="members-empty" hidden>هنوز کسی ثبت‌نام نکرده — اولین نفر باش!</p>
       <div class="member-list" id="member-list"></div>
     </section>
@@ -76,19 +76,26 @@
       <button type="button" class="btn btn-primary btn-big" id="send-button">ارسال برای همه اعضا</button>
       <p class="error" id="form-error" role="alert" hidden></p>
       <div class="result" id="send-result" aria-live="polite" hidden></div>
+
+      <div class="status-check">
+        <p class="hint">قبل از ارسال، می‌توانی وضعیت سرویس را بررسی کنی: آدرس Worker، کلید API و شماره خط.</p>
+        <button type="button" class="btn btn-ghost" id="check-status">بررسی وضعیت سرویس</button>
+        <div class="status-list" id="status-list" aria-live="polite" hidden></div>
+        <p class="error" id="status-error" role="alert" hidden></p>
+      </div>
     </section>
 
     <!-- History -->
-    <section class="card" id="history-section" aria-labelledby="history-title">
-      <h2 id="history-title">تاریخچه ارسال</h2>
+    <details class="card" id="history-section" aria-labelledby="history-title">
+      <summary><span class="summary-title" id="history-title">تاریخچه ارسال</span></summary>
       <p class="muted" id="history-empty">هنوز خبری ارسال نشده است. تاریخچه فقط در همین مرورگر ذخیره می‌شود.</p>
       <ul class="history-list" id="history-list"></ul>
       <button type="button" class="btn btn-ghost" id="clear-history">پاک کردن تاریخچه</button>
-    </section>
+    </details>
 
     <!-- Settings -->
-    <section class="card" id="settings-section" aria-labelledby="settings-title">
-      <h2 id="settings-title">تنظیمات</h2>
+    <details class="card" id="settings-section" aria-labelledby="settings-title">
+      <summary><span class="summary-title" id="settings-title">تنظیمات</span></summary>
       <div class="field-label">روش ارسال (بک‌اند)</div>
       <div class="mode-toggle" role="group" aria-label="روش ارسال پیام">
         <label class="mode-option">
@@ -122,7 +129,7 @@
         <p class="hint">در این روش، گیرنده‌ها از فایل classmates.json خوانده می‌شوند و ثبت‌نام آنلاین ندارد.</p>
       </div>
       <p class="hint">تنظیمات فقط در همین مرورگر ذخیره می‌شود. کلید API و شماره‌ها هیچ‌وقت اینجا وارد نمی‌شوند؛ آن‌ها در Secretهای Worker یا گیت‌هاب نگهداری می‌شوند.</p>
-    </section>
+    </details>
   </main>
 
   <footer class="site-footer">

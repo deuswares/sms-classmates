@@ -4,7 +4,7 @@
    number they just typed. Deploy: paste into a Worker, bind a KV namespace
    as MEMBERS, and set secrets SMSIR_API_KEY, SMSIR_LINE_NUMBER,
    BROADCAST_PASSWORD (optional), ALLOWED_ORIGIN (optional).
-   Routes: GET / or /health, GET /members, POST /register, POST /send.
+   Routes: GET / or /health, GET /members, GET /status, POST /register, POST /send.
    Members live under keys "m:<mobile>" so rate-limit keys ("rl:...") and
    "last_broadcast" are never mistaken for members when listing. */
 
@@ -73,6 +73,48 @@ async function listMemberMobiles(kv) {
 async function handleHealth(request, env) {
   const mobiles = await listMemberMobiles(env.MEMBERS);
   return jsonResponse(request, env, { ok: true, members: mobiles.length }, 200);
+}
+
+/* GET /status — diagnostics for the site's "check service status" button.
+   It only reports whether each piece is configured and answering; it never
+   returns the API key, the line number, or the account credit. */
+async function handleStatus(request, env) {
+  const mobiles = await listMemberMobiles(env.MEMBERS);
+  const lineConfigured = !!env.SMSIR_LINE_NUMBER && !Number.isNaN(Number(env.SMSIR_LINE_NUMBER));
+  const apiKeyConfigured = !!env.SMSIR_API_KEY;
+  let apiKeyValid = null;
+  let smsirError = null;
+  if (apiKeyConfigured) {
+    try {
+      const resp = await fetch("https://api.sms.ir/v1/credit", {
+        headers: { "X-API-KEY": env.SMSIR_API_KEY },
+      });
+      if (resp.status === 401) {
+        apiKeyValid = false;
+        smsirError = "invalid_key";
+      } else if (resp.ok) {
+        apiKeyValid = true;
+      } else {
+        smsirError = "smsir_http_" + resp.status;
+      }
+    } catch {
+      smsirError = "smsir_unreachable";
+    }
+  }
+  return jsonResponse(
+    request,
+    env,
+    {
+      ok: true,
+      worker: true,
+      members: mobiles.length,
+      apiKeyConfigured,
+      apiKeyValid,
+      lineConfigured,
+      smsirError,
+    },
+    200
+  );
 }
 
 async function handleMembers(request, env) {
@@ -293,6 +335,9 @@ export default {
     }
     if (request.method === "GET" && path === "/members") {
       return handleMembers(request, env);
+    }
+    if (request.method === "GET" && path === "/status") {
+      return handleStatus(request, env);
     }
     if (request.method === "POST" && path === "/register") {
       return handleRegister(request, env);
