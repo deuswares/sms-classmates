@@ -1,0 +1,11 @@
+.wrangler/
+wrangler_deploy.txt
+kv_list.txt
+secret_list.txt
+deployments.txt
+kv_create.txt
+kv_id.txt
+worker-url.txt
+worker-hash.txt
+git_commit.txt
+pages_result.txt

@@ -68,6 +68,7 @@ if errorlevel 1 (
 )
 if exist git_commit.txt del git_commit.txt >nul 2>&1
 git add -A
+git rm -r --cached --ignore-unmatch .wrangler wrangler_deploy.txt kv_list.txt secret_list.txt deployments.txt kv_create.txt kv_id.txt worker-url.txt worker-hash.txt git_commit.txt pages_result.txt >nul 2>&1
 git commit -m "SMS classmates site" > "%TEMP%\git_commit.txt" 2>&1
 if not errorlevel 1 goto :commit_ok
 findstr /I /C:"nothing to commit" /C:"nothing added to commit" "%TEMP%\git_commit.txt" >nul 2>&1
@@ -111,9 +112,23 @@ echo Pushed to https://github.com/%GH_USER%/%GH_REPO%
 
 echo.
 echo Enabling GitHub Pages...
-gh api repos/%GH_USER%/%GH_REPO%/pages -X POST -f "source[branch]=main" -f "source[path]=/" >nul 2>&1
-if errorlevel 1 goto :pages_manual
+gh api repos/%GH_USER%/%GH_REPO%/pages >nul 2>&1
+if not errorlevel 1 goto :pages_already
+gh api repos/%GH_USER%/%GH_REPO%/pages -X POST -f "source[branch]=main" -f "source[path]=/" > "%TEMP%\pages_result.txt" 2>&1
+if not errorlevel 1 goto :pages_ok
+echo The first Pages attempt failed; waiting 15 seconds and retrying once...
+timeout /t 15 /nobreak >nul
+gh api repos/%GH_USER%/%GH_REPO%/pages -X POST -f "source[branch]=main" -f "source[path]=/" > "%TEMP%\pages_result.txt" 2>&1
+if not errorlevel 1 goto :pages_ok
+type "%TEMP%\pages_result.txt"
+del "%TEMP%\pages_result.txt"
+goto :pages_manual
+:pages_ok
+del "%TEMP%\pages_result.txt"
 echo GitHub Pages enabled.
+goto :pages_done
+:pages_already
+echo GitHub Pages is already enabled.
 goto :pages_done
 :pages_manual
 echo Note: could not enable Pages automatically. It may already be enabled.
