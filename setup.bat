@@ -10,6 +10,9 @@ rem existing info is reused instead of creating them again.
 chcp 65001 >nul
 cd /d "%~dp0"
 setlocal
+rem Make sure npm installs optional dependencies: Wrangler needs its
+rem Windows binary package, which is an optional dependency.
+set "npm_config_optional=true"
 
 echo ================================================
 echo  Classmates SMS site setup
@@ -70,18 +73,47 @@ echo.
 echo [1 of 5] Checking the Cloudflare login...
 rem NOTE: npx is a .cmd file, so it must be run with CALL; without CALL this script
 rem would hand over control to npx and never come back, and the window would close.
-call npx -y wrangler whoami >nul 2>&1
-if not errorlevel 1 (
-  echo Already logged in to Cloudflare; skipping login.
-) else (
-  echo Logging in to Cloudflare — a browser window will open; sign in to your account...
-  call npx -y wrangler login
-  if errorlevel 1 (
-    echo Error: Cloudflare login failed. Check the browser and try again.
-    pause
-    exit /b 1
-  )
+rem Wrangler sometimes arrives in the npx cache without its Windows binary
+rem (@cloudflare/workerd-windows-64); if that happens, clear the cache and
+rem download it again instead of failing.
+call npx -y wrangler whoami > wrangler_whoami.txt 2>&1
+set WHOAMI_ERR=%errorlevel%
+findstr /C:"@cloudflare/workerd-windows-64" wrangler_whoami.txt >nul 2>&1
+if not errorlevel 1 goto :wrangler_repair
+if %WHOAMI_ERR%==0 goto :login_already
+goto :do_login
+:login_already
+echo Already logged in to Cloudflare; skipping login.
+goto :login_done
+:do_login
+echo Logging in to Cloudflare — a browser window will open; sign in to your account...
+call npx -y wrangler login
+if errorlevel 1 (
+  echo Error: Cloudflare login failed. Check the browser and try again.
+  pause
+  exit /b 1
 )
+goto :login_done
+:wrangler_repair
+echo.
+echo Wrangler is missing its Windows binary package; clearing the npx cache and downloading it again...
+rmdir /s /q "%LOCALAPPDATA%\npm-cache\_npx" >nul 2>&1
+call npx -y wrangler whoami > wrangler_whoami.txt 2>&1
+set WHOAMI_ERR=%errorlevel%
+findstr /C:"@cloudflare/workerd-windows-64" wrangler_whoami.txt >nul 2>&1
+if not errorlevel 1 goto :wrangler_fail
+if %WHOAMI_ERR%==0 goto :login_already
+goto :do_login
+:wrangler_fail
+echo.
+echo ERROR: Wrangler still cannot start on this computer.
+echo Its Windows binary package (@cloudflare/workerd-windows-64) is missing.
+echo If the download keeps failing, turn the VPN on and try again, or install
+echo Wrangler globally with: npm install -g wrangler
+echo Then run setup.bat again.
+pause
+exit /b 1
+:login_done
 
 echo.
 echo [2 of 5] Checking the KV namespace...
@@ -215,7 +247,7 @@ del secret_list.txt
 if "%HAVE_KEY%"=="1" (
   echo SMSIR_API_KEY is already set.
   echo Press Enter to keep it, or type a new key to replace it.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Read-Host -AsSecureString 'Enter a new sms.ir API key, or press Enter to keep the current one'; $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); $p = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); if ([string]::IsNullOrWhiteSpace($p)) { Write-Host 'Keeping the current API key.'; exit 0 }; $ok = $false; for ($i = 1; $i -le 3; $i++) { $p | npx -y wrangler secret put SMSIR_API_KEY; if ($LASTEXITCODE -eq 0) { $ok = $true; break }; if ($i -lt 3) { Write-Host 'Saving the API key failed; retrying in 5 seconds...'; Start-Sleep -Seconds 5 } }; if ($ok) { exit 0 } else { exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Read-Host -AsSecureString 'Enter a new sms.ir API key, or press Enter to keep the current one'; $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); $p = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); $p = $p.Trim(); if ([string]::IsNullOrWhiteSpace($p)) { Write-Host 'Keeping the current API key.'; exit 0 }; $ok = $false; for ($i = 1; $i -le 3; $i++) { $p | npx -y wrangler secret put SMSIR_API_KEY; if ($LASTEXITCODE -eq 0) { $ok = $true; break }; if ($i -lt 3) { Write-Host 'Saving the API key failed; retrying in 5 seconds...'; Start-Sleep -Seconds 5 } }; if ($ok) { exit 0 } else { exit 1 }"
 if errorlevel 1 (
   echo Error: failed to save the API key.
   pause
@@ -223,7 +255,7 @@ if errorlevel 1 (
 )
 ) else (
   echo Enter the API key; it is not shown on screen and is not saved anywhere.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Read-Host -AsSecureString 'Enter your sms.ir API key'; $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); $p = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); if ([string]::IsNullOrWhiteSpace($p)) { Write-Host 'The key is empty; setup stopped.'; exit 1 }; $ok = $false; for ($i = 1; $i -le 3; $i++) { $p | npx -y wrangler secret put SMSIR_API_KEY; if ($LASTEXITCODE -eq 0) { $ok = $true; break }; if ($i -lt 3) { Write-Host 'Saving the API key failed; retrying in 5 seconds...'; Start-Sleep -Seconds 5 } }; if ($ok) { exit 0 } else { exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Read-Host -AsSecureString 'Enter your sms.ir API key'; $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); $p = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); $p = $p.Trim(); if ([string]::IsNullOrWhiteSpace($p)) { Write-Host 'The key is empty; setup stopped.'; exit 1 }; $ok = $false; for ($i = 1; $i -le 3; $i++) { $p | npx -y wrangler secret put SMSIR_API_KEY; if ($LASTEXITCODE -eq 0) { $ok = $true; break }; if ($i -lt 3) { Write-Host 'Saving the API key failed; retrying in 5 seconds...'; Start-Sleep -Seconds 5 } }; if ($ok) { exit 0 } else { exit 1 }"
 if errorlevel 1 (
   echo Error: failed to save the API key.
   pause

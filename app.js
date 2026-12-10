@@ -613,7 +613,7 @@
         } else if (d.apiKeyValid === true) {
           html += statusRow(true, "کلید API", "معتبر است");
         } else if (d.apiKeyValid === false) {
-          html += statusRow(false, "کلید API", "نامعتبر است — صاحب سایت باید کلید درست را ثبت کند");
+          html += statusRow(false, "کلید API", "نامعتبر است — کلید کامل را از بخش توسعه‌دهندگان پنل sms.ir کپی کن");
         } else {
           var why = d.smsirError === "smsir_unreachable"
             ? "ارتباط با sms.ir برقرار نشد"

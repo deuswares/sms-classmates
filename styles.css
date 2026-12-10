@@ -52,6 +52,8 @@ body {
   font-size: 0.95rem;
 }
 
+.subtitle.notice { color: var(--amber); font-weight: 700; }
+
 main { padding: 1.5rem 0 2rem; }
 
 .card {

@@ -4,6 +4,9 @@ rem If this file is not in the project folder, it asks for the folder path.
 chcp 65001 >nul
 cd /d "%~dp0"
 setlocal
+rem Make sure npm installs optional dependencies: Wrangler needs its
+rem Windows binary package, which is an optional dependency.
+set "npm_config_optional=true"
 
 echo ============================================================
 echo   Update Settings - SMS Classmates Site
@@ -41,16 +44,44 @@ if errorlevel 1 (
   exit /b 1
 )
 
-call npx -y wrangler whoami >nul 2>&1
+rem Wrangler sometimes arrives in the npx cache without its Windows binary
+rem (@cloudflare/workerd-windows-64); if that happens, clear the cache and
+rem download it again instead of failing.
+call npx -y wrangler whoami > wrangler_whoami.txt 2>&1
+set WHOAMI_ERR=%errorlevel%
+findstr /C:"@cloudflare/workerd-windows-64" wrangler_whoami.txt >nul 2>&1
+if not errorlevel 1 goto :wrangler_repair
+if %WHOAMI_ERR%==0 goto :login_done
+goto :do_login
+:do_login
+echo Logging in to Cloudflare...
+call npx -y wrangler login
 if errorlevel 1 (
-  echo Logging in to Cloudflare...
-  call npx -y wrangler login
-  if errorlevel 1 (
-    echo Error: Cloudflare login failed.
-    pause
-    exit /b 1
-  )
+  echo Error: Cloudflare login failed.
+  pause
+  exit /b 1
 )
+goto :login_done
+:wrangler_repair
+echo.
+echo Wrangler is missing its Windows binary package; clearing the npx cache and downloading it again...
+rmdir /s /q "%LOCALAPPDATA%\npm-cache\_npx" >nul 2>&1
+call npx -y wrangler whoami > wrangler_whoami.txt 2>&1
+set WHOAMI_ERR=%errorlevel%
+findstr /C:"@cloudflare/workerd-windows-64" wrangler_whoami.txt >nul 2>&1
+if not errorlevel 1 goto :wrangler_fail
+if %WHOAMI_ERR%==0 goto :login_done
+goto :do_login
+:wrangler_fail
+echo.
+echo ERROR: Wrangler still cannot start on this computer.
+echo Its Windows binary package (@cloudflare/workerd-windows-64) is missing.
+echo If the download keeps failing, turn the VPN on and try again, or install
+echo Wrangler globally with: npm install -g wrangler
+echo Then run update-settings.bat again.
+pause
+exit /b 1
+:login_done
 
 echo.
 echo Secrets saved on the Worker right now:
@@ -85,7 +116,7 @@ goto :menu
 echo.
 echo The new key is tested against sms.ir before it is saved.
 echo (The test only reads your account credit; it sends no SMS.)
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Read-Host -AsSecureString 'Enter the new sms.ir API key'; $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); $p = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); if ([string]::IsNullOrWhiteSpace($p)) { Write-Host 'The key is empty; nothing changed.'; exit 2 }; $valid = $false; try { $r = Invoke-WebRequest -Uri 'https://api.sms.ir/v1/credit' -Headers @{'X-API-KEY'=$p} -UseBasicParsing -TimeoutSec 15; $valid = $true; Write-Host 'The key works.'; if ($r.Content -match 'credit[^0-9]+([0-9]+)') { Write-Host 'Account credit:' $matches[1] } } catch { $code = 0; if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }; if ($code -eq 401) { Write-Host 'The key was rejected by sms.ir (invalid key).' } else { Write-Host 'Could not reach sms.ir to test the key.' } }; if (-not $valid) { $a = Read-Host 'Save this key anyway? (y/N)'; if ($a -ne 'y' -and $a -ne 'Y') { Write-Host 'Not saved.'; exit 3 } }; $ok = $false; for ($i = 1; $i -le 3; $i++) { $p | npx -y wrangler secret put SMSIR_API_KEY; if ($LASTEXITCODE -eq 0) { $ok = $true; break }; if ($i -lt 3) { Write-Host 'Saving the API key failed; retrying in 5 seconds...'; Start-Sleep -Seconds 5 } }; if ($ok) { exit 0 } else { exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Read-Host -AsSecureString 'Enter the new sms.ir API key'; $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); $p = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b); [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); $p = $p.Trim(); if ([string]::IsNullOrWhiteSpace($p)) { Write-Host 'The key is empty; nothing changed.'; exit 2 }; $valid = $false; try { $r = Invoke-WebRequest -Uri 'https://api.sms.ir/v1/credit' -Headers @{'X-API-KEY'=$p} -UseBasicParsing -TimeoutSec 15; $valid = $true; Write-Host 'The key works.'; if ($r.Content -match 'credit[^0-9]+([0-9]+)') { Write-Host 'Account credit:' $matches[1] } } catch { $code = 0; if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }; if ($code -eq 401) { Write-Host 'The key was rejected by sms.ir (invalid key).' } else { Write-Host 'Could not reach sms.ir to test the key.' } }; if (-not $valid) { $a = Read-Host 'Save this key anyway? (y/N)'; if ($a -ne 'y' -and $a -ne 'Y') { Write-Host 'Not saved.'; exit 3 } }; $ok = $false; for ($i = 1; $i -le 3; $i++) { $p | npx -y wrangler secret put SMSIR_API_KEY; if ($LASTEXITCODE -eq 0) { $ok = $true; break }; if ($i -lt 3) { Write-Host 'Saving the API key failed; retrying in 5 seconds...'; Start-Sleep -Seconds 5 } }; if ($ok) { exit 0 } else { exit 1 }"
 if errorlevel 3 goto :key_not_saved
 if errorlevel 2 goto :key_empty
 if errorlevel 1 goto :key_failed
