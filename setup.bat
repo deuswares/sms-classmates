@@ -288,18 +288,19 @@ git config user.email >nul 2>&1
 if errorlevel 1 (
   git config user.email "%GH_USER%@users.noreply.github.com"
 )
+if exist git_commit.txt del git_commit.txt >nul 2>&1
 git add -A
-git commit -m "SMS classmates site" > git_commit.txt 2>&1
+git commit -m "SMS classmates site" > "%TEMP%\git_commit.txt" 2>&1
 if not errorlevel 1 goto :commit_ok
-findstr /I /C:"nothing to commit" git_commit.txt >nul 2>&1
+findstr /I /C:"nothing to commit" /C:"nothing added to commit" "%TEMP%\git_commit.txt" >nul 2>&1
 if not errorlevel 1 goto :commit_ok
-type git_commit.txt
+type "%TEMP%\git_commit.txt"
 echo Error: the commit failed. See the output above.
-del git_commit.txt
+del "%TEMP%\git_commit.txt"
 pause
 exit /b 1
 :commit_ok
-del git_commit.txt
+del "%TEMP%\git_commit.txt"
 git branch -M main >nul 2>&1
 git rev-parse --verify main >nul 2>&1
 if errorlevel 1 (
@@ -318,6 +319,7 @@ git -c core.editor=true pull origin main --allow-unrelated-histories -X ours >nu
 if errorlevel 1 echo Warning: could not merge the remote history; the push may fail if the histories differ.
 goto :gh_push
 :gh_push
+git -c core.editor=true pull origin main --allow-unrelated-histories -X ours >nul 2>&1
 git push -u origin main
 if not errorlevel 1 goto :gh_pages
 echo.

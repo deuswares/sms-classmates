@@ -6,7 +6,7 @@ Your Worker has access to the following bindings:
 Binding                                             Resource          
 env.MEMBERS (41680ce2c99846b38a3787f931931fc2)      KV Namespace      
 
-Uploaded sms-classmates (5.08 sec)
-Deployed sms-classmates triggers (2.09 sec)
+Uploaded sms-classmates (5.18 sec)
+Deployed sms-classmates triggers (1.85 sec)
   https://sms-classmates.dimah7mpm.workers.dev
-Current Version ID: 2c4216bd-3b55-456d-91bb-3ff9d46da018
+Current Version ID: 65bc26c7-0a94-4f97-a6a8-42266c2d3f4a

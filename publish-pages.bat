@@ -1,5 +1,6 @@
 ﻿@echo off
-setlocal EnableDelayedExpansion
+setlocal
+cd /d "%~dp0"
 chcp 65001 >nul
 title Publish to GitHub Pages - SMS Classmates Site
 
@@ -65,18 +66,19 @@ git config user.email >nul 2>&1
 if errorlevel 1 (
   git config user.email "%GH_USER%@users.noreply.github.com"
 )
+if exist git_commit.txt del git_commit.txt >nul 2>&1
 git add -A
-git commit -m "SMS classmates site" > git_commit.txt 2>&1
+git commit -m "SMS classmates site" > "%TEMP%\git_commit.txt" 2>&1
 if not errorlevel 1 goto :commit_ok
-findstr /I /C:"nothing to commit" git_commit.txt >nul 2>&1
+findstr /I /C:"nothing to commit" /C:"nothing added to commit" "%TEMP%\git_commit.txt" >nul 2>&1
 if not errorlevel 1 goto :commit_ok
-type git_commit.txt
+type "%TEMP%\git_commit.txt"
 echo Error: the commit failed. See the output above.
-del git_commit.txt
+del "%TEMP%\git_commit.txt"
 pause
 exit /b 1
 :commit_ok
-del git_commit.txt
+del "%TEMP%\git_commit.txt"
 git branch -M main >nul 2>&1
 git rev-parse --verify main >nul 2>&1
 if errorlevel 1 (
@@ -96,6 +98,7 @@ git -c core.editor=true pull origin main --allow-unrelated-histories -X ours >nu
 if errorlevel 1 echo Warning: could not merge the remote history; the push may fail if the histories differ.
 
 :gh_push
+git -c core.editor=true pull origin main --allow-unrelated-histories -X ours >nul 2>&1
 git push -u origin main
 if errorlevel 1 (
   echo.
@@ -109,12 +112,13 @@ echo Pushed to https://github.com/%GH_USER%/%GH_REPO%
 echo.
 echo Enabling GitHub Pages...
 gh api repos/%GH_USER%/%GH_REPO%/pages -X POST -f "source[branch]=main" -f "source[path]=/" >nul 2>&1
-if errorlevel 1 (
-  echo Note: could not enable Pages automatically. It may already be enabled.
-  echo Enable it manually: repo Settings ^> Pages ^> Deploy from a branch (main, / root).
-) else (
-  echo GitHub Pages enabled.
-)
+if errorlevel 1 goto :pages_manual
+echo GitHub Pages enabled.
+goto :pages_done
+:pages_manual
+echo Note: could not enable Pages automatically. It may already be enabled.
+echo Enable it manually: repo Settings ^> Pages ^> Deploy from a branch, main, root folder.
+:pages_done
 
 echo.
 echo ============================================================
