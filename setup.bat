@@ -90,6 +90,8 @@ echo Logging in to Cloudflare — a browser window will open; sign in to your ac
 call npx -y wrangler login
 if errorlevel 1 (
   echo Error: Cloudflare login failed. Check the browser and try again.
+  echo If the browser could not reach localhost:8976, turn the VPN off for
+  echo the login step and make sure localhost is not sent through a proxy.
   pause
   exit /b 1
 )
