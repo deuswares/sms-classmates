@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ثبت‌نام با شماره موبایل و ارسال خبر با پیامک به همه هم‌کلاسی‌ها — با API سایت sms.ir">
+  <title>پیامک به هم‌کلاسی‌ها</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <h1>پیامک به هم‌کلاسی‌ها</h1>
+      <p class="subtitle">ثبت‌نام کن، خبر بنویس، پیامک برای همه اعضا می‌رود.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Registration -->
+    <section class="card" id="register-section" aria-labelledby="register-title">
+      <h2 id="register-title">۱. ثبت‌نام</h2>
+      <p class="muted">نام و شماره موبایلت را وارد کن تا عضو شوی و خبرها را با پیامک بگیری.</p>
+      <div class="register-form">
+        <label class="field-label" for="reg-name">نام و نام خانوادگی</label>
+        <input type="text" id="reg-name" placeholder="مثلاً علی رضایی" autocomplete="name" maxlength="60">
+        <label class="field-label" for="reg-mobile">شماره موبایل (ایران)</label>
+        <input type="tel" id="reg-mobile" placeholder="09123456789" inputmode="tel" autocomplete="tel" dir="ltr">
+        <button type="button" class="btn btn-primary btn-big" id="register-button">ثبت‌نام</button>
+      </div>
+      <p class="error" id="register-error" role="alert" hidden></p>
+      <div class="result" id="register-result" aria-live="polite" hidden></div>
+    </section>
+
+    <!-- Members -->
+    <section class="card" id="members-section" aria-labelledby="members-title">
+      <h2 id="members-title">۲. اعضا <span class="badge" id="member-count">۰ نفر</span></h2>
+      <div class="picker-toolbar">
+        <button type="button" class="btn btn-ghost" id="refresh-members">به‌روزرسانی فهرست</button>
+      </div>
+      <p class="muted" id="members-hint" hidden>برای دیدن فهرست اعضا، اول آدرس Worker را در بخش تنظیمات وارد کن.</p>
+      <p class="muted" id="members-empty" hidden>هنوز کسی ثبت‌نام نکرده — اولین نفر باش!</p>
+      <div class="member-list" id="member-list"></div>
+    </section>
+
+    <!-- Broadcast -->
+    <section class="card" id="broadcast-section" aria-labelledby="broadcast-title">
+      <h2 id="broadcast-title">۳. ارسال خبر به همه اعضا</h2>
+      <div class="chips" id="template-chips" aria-label="قالب‌های آماده">
+        <button type="button" class="chip" data-template="class">یادآوری کلاس</button>
+        <button type="button" class="chip" data-template="exam">یادآوری امتحان</button>
+        <button type="button" class="chip" data-template="custom">پیام دلخواه</button>
+      </div>
+      <label class="field-label" for="message">متن خبر</label>
+      <textarea id="message" rows="5" maxlength="1000" placeholder="خبر را اینجا بنویسید…"></textarea>
+      <div class="stats" id="message-stats">
+        <span id="stat-chars">۰ کاراکتر</span>
+        <span id="stat-parts">۰ بخش پیامک</span>
+        <span id="stat-recipients">۰ گیرنده</span>
+        <span id="stat-cost">تخمین اعتبار: ۰</span>
+      </div>
+      <p class="hint">پیامک فارسی: بخش اول ۷۰ کاراکتر و بخش‌های بعدی ۶۷ کاراکتر. پیامک انگلیسی: بخش اول ۱۶۰ و بخش‌های بعدی ۱۵۳ کاراکتر. هزینه تقریبی = تعداد بخش × تعداد اعضا.</p>
+
+      <label class="field-label" for="send-datetime">ارسال زمان‌دار (اختیاری)</label>
+      <input type="datetime-local" id="send-datetime">
+      <p class="hint">خالی بماند یعنی ارسال فوری. ارسال زمان‌دار باید بین ۱ ساعت تا ۳۶۵ روز آینده باشد.</p>
+
+      <div class="inline-password" id="send-password-row" hidden>
+        <label class="field-label" for="send-password">رمز ارسال</label>
+        <input type="password" id="send-password" placeholder="رمز ارسال تعریف‌شده در Worker" autocomplete="off">
+        <button type="button" class="btn btn-primary" id="send-with-password">ارسال با رمز</button>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-big" id="send-button">ارسال برای همه اعضا</button>
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="result" id="send-result" aria-live="polite" hidden></div>
+    </section>
+
+    <!-- History -->
+    <section class="card" id="history-section" aria-labelledby="history-title">
+      <h2 id="history-title">تاریخچه ارسال</h2>
+      <p class="muted" id="history-empty">هنوز خبری ارسال نشده است. تاریخچه فقط در همین مرورگر ذخیره می‌شود.</p>
+      <ul class="history-list" id="history-list"></ul>
+      <button type="button" class="btn btn-ghost" id="clear-history">پاک کردن تاریخچه</button>
+    </section>
+
+    <!-- Settings -->
+    <section class="card" id="settings-section" aria-labelledby="settings-title">
+      <h2 id="settings-title">تنظیمات</h2>
+      <div class="field-label">روش ارسال (بک‌اند)</div>
+      <div class="mode-toggle" role="group" aria-label="روش ارسال پیام">
+        <label class="mode-option">
+          <input type="radio" name="backend" value="worker" checked>
+          <span>Cloudflare Worker (پیشنهاد می‌شود)</span>
+          <small>ثبت‌نام، فهرست اعضا و ارسال همگانی — با KV</small>
+        </label>
+        <label class="mode-option">
+          <input type="radio" name="backend" value="github">
+          <span>GitHub Actions (فقط صاحب سایت)</span>
+          <small>باز کردن Issue در گیت‌هاب — فهرست از classmates.json</small>
+        </label>
+        <label class="mode-option">
+          <input type="radio" name="backend" value="dry">
+          <span>تست خشک (Dry run)</span>
+          <small>فقط نمایش خلاصه — هیچ پیامی ارسال نمی‌شود</small>
+        </label>
+      </div>
+      <div id="worker-settings">
+        <label class="field-label" for="worker-url">آدرس Worker</label>
+        <input type="url" id="worker-url" placeholder="https://sms-classmates.<username>.workers.dev" autocomplete="off" dir="ltr">
+        <label class="field-label" for="worker-password">رمز ارسال (BROADCAST_PASSWORD)</label>
+        <input type="password" id="worker-password" placeholder="فقط وقتی در Worker رمز تعریف شده باشد" autocomplete="off">
+        <p class="hint">اگر در Worker رمز تعریف نکرده باشی، ارسال برای همه باز است و این فیلد لازم نیست.</p>
+      </div>
+      <div id="github-settings" hidden>
+        <label class="field-label" for="gh-owner">نام کاربری / سازمان گیت‌هاب (Owner)</label>
+        <input type="text" id="gh-owner" placeholder="مثلاً deuswares" autocomplete="off">
+        <label class="field-label" for="gh-repo">نام مخزن (Repo)</label>
+        <input type="text" id="gh-repo" placeholder="مثلاً sms-classmates" autocomplete="off">
+        <p class="hint">در این روش، گیرنده‌ها از فایل classmates.json خوانده می‌شوند و ثبت‌نام آنلاین ندارد.</p>
+      </div>
+      <p class="hint">تنظیمات فقط در همین مرورگر ذخیره می‌شود. کلید API و شماره‌ها هیچ‌وقت اینجا وارد نمی‌شوند؛ آن‌ها در Secretهای Worker یا گیت‌هاب نگهداری می‌شوند.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>ساخته‌شده با API رسمی sms.ir — <a href="https://sms.ir/rest-api/" target="_blank" rel="noopener">مستندات REST API</a></p>
+    </div>
+  </footer>
+
+  <!-- config.js — با setup.bat ساخته می‌شود و فقط آدرس عمومی Worker را دارد؛ اختیاری است و بدون آن هم سایت کار می‌کند. -->
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

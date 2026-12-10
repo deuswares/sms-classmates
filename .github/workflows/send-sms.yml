@@ -1,0 +1,222 @@
+name: Send SMS
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  send-sms:
+    # The reliable gate is the title prefix; the label may not exist yet in the repo.
+    if: startsWith(github.event.issue.title, 'send-sms:')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse send request
+        id: parse
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          NUMBERS_JSON: ${{ secrets.NUMBERS_JSON }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+
+          body = os.environ.get("ISSUE_BODY") or ""
+          match = re.search(r"```json\s*(.*?)\s*```", body, re.S)
+          comment = []
+          valid = False
+          try:
+              if not match:
+                  raise ValueError("بلوک JSON در متن Issue پیدا نشد.")
+              payload = json.loads(match.group(1))
+              mode = payload.get("mode")
+              recipient_ids = payload.get("recipients") or []
+              message = (payload.get("message") or "").strip()
+              template_id = payload.get("templateId")
+              parameters = payload.get("parameters") or []
+              send_dt = payload.get("sendDateTime")
+
+              if mode not in ("bulk", "verify"):
+                  raise ValueError("حالت ارسال نامعتبر است.")
+              if not recipient_ids or len(recipient_ids) > 100:
+                  raise ValueError("تعداد گیرنده باید بین ۱ تا ۱۰۰ نفر باشد.")
+              if mode == "bulk" and not message:
+                  raise ValueError("متن پیام خالی است.")
+              if mode == "verify":
+                  if len(recipient_ids) != 1:
+                      raise ValueError("ارسال قالب‌دار فقط یک گیرنده دارد.")
+                  if not template_id:
+                      raise ValueError("شناسه قالب (Template ID) مشخص نشده است.")
+
+              numbers = json.loads(os.environ.get("NUMBERS_JSON") or "{}")
+              mobiles = []
+              missing = []
+              for rid in recipient_ids:
+                  mobile = numbers.get(rid)
+                  if not mobile:
+                      missing.append(rid)
+                  else:
+                      mobiles.append(mobile)
+              if missing:
+                  raise ValueError("برای شناسه‌های زیر شماره‌ای ثبت نشده است: " + ", ".join(missing))
+
+              names = {}
+              try:
+                  with open("classmates.json", encoding="utf-8") as f:
+                      for c in json.load(f):
+                          names[c["id"]] = c["name"]
+              except OSError:
+                  pass
+
+              request = {"mode": mode, "recipient_ids": recipient_ids, "mobiles": mobiles}
+              if mode == "bulk":
+                  request["body"] = {
+                      "lineNumber": int(os.environ.get("SMSIR_LINE_NUMBER", "0")),
+                      "messageText": message,
+                      "mobiles": mobiles,
+                      "sendDateTime": send_dt,
+                  }
+              else:
+                  request["body"] = {
+                      "mobile": mobiles[0],
+                      "templateId": int(template_id),
+                      "parameters": parameters,
+                  }
+              with open("request.json", "w", encoding="utf-8") as f:
+                  json.dump(request, f, ensure_ascii=False)
+              meta = {
+                  "mode": mode,
+                  "names": [names.get(rid, rid) for rid in recipient_ids],
+                  "message": message,
+                  "sendDateTime": send_dt,
+                  "templateId": template_id,
+              }
+              with open("meta.json", "w", encoding="utf-8") as f:
+                  json.dump(meta, f, ensure_ascii=False)
+              print("parsed: mode=%s recipients=%d" % (mode, len(recipient_ids)))
+              valid = True
+          except Exception as e:
+              comment.append("## ارسال پیامک ناموفق بود")
+              comment.append("")
+              comment.append("خطا: " + str(e))
+              with open("comment.md", "w", encoding="utf-8") as f:
+                  f.write("\n".join(comment) + "\n")
+              print("parse error: %s" % e, file=sys.stderr)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write("valid=%s\n" % ("true" if valid else "false"))
+          PY
+
+      - name: Send via sms.ir
+        id: send
+        if: steps.parse.outputs.valid == 'true'
+        env:
+          SMSIR_API_KEY: ${{ secrets.SMSIR_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, sys, urllib.error, urllib.request
+
+          with open("request.json", encoding="utf-8") as f:
+              request = json.load(f)
+          with open("meta.json", encoding="utf-8") as f:
+              meta = json.load(f)
+
+          mode = request["mode"]
+          url = "https://api.sms.ir/v1/send/bulk" if mode == "bulk" else "https://api.sms.ir/v1/send/verify"
+          data = json.dumps(request["body"], ensure_ascii=False).encode("utf-8")
+          req = urllib.request.Request(
+              url,
+              data=data,
+              headers={
+                  "X-API-KEY": __import__("os").environ["SMSIR_API_KEY"],
+                  "Content-Type": "application/json",
+              },
+              method="POST",
+          )
+          comment = []
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  result = json.loads(resp.read().decode("utf-8"))
+              status = result.get("status")
+              message = result.get("message", "")
+              payload = result.get("data") or {}
+              if status != 1:
+                  raise ValueError("sms.ir: " + str(message))
+              comment.append("## پیامک ارسال شد")
+              comment.append("")
+              comment.append("- روش: " + ("گروهی" if mode == "bulk" else "قالب‌دار"))
+              comment.append("- گیرنده‌ها (%d نفر): %s" % (len(meta["names"]), "، ".join(meta["names"])))
+              if meta.get("sendDateTime"):
+                  comment.append("- زمان ارسال: زمان‌بندی‌شده (Unix: %s)" % meta["sendDateTime"])
+              if mode == "bulk":
+                  comment.append("- شناسه بسته (packId): `%s`" % payload.get("packId", ""))
+                  comment.append("- اعتبار مصرف‌شده: %s" % payload.get("cost", ""))
+                  ids = payload.get("messageIds") or []
+                  comment.append("")
+                  comment.append("| گیرنده | شناسه پیام | وضعیت |")
+                  comment.append("|---|---|---|")
+                  for name, mid in zip(meta["names"], ids):
+                      if mid == 0:
+                          state = "بلاک‌لیست"
+                      elif mid is None:
+                          state = "نامعتبر (شماره اشتباه یا متن طولانی)"
+                      else:
+                          state = "ارسال شد"
+                      comment.append("| %s | %s | %s |" % (name, "" if mid is None else mid, state))
+              else:
+                  comment.append("- شناسه پیام (messageId): `%s`" % payload.get("messageId", ""))
+                  comment.append("- اعتبار مصرف‌شده: %s" % payload.get("cost", ""))
+              print("sent ok, cost=%s" % payload.get("cost", ""))
+          except urllib.error.HTTPError as e:
+              try:
+                  err = json.loads(e.read().decode("utf-8"))
+                  detail = err.get("message", "")
+              except Exception:
+                  detail = ""
+              hints = {401: "کلید API اشتباه است.", 429: "محدودیت نرخ — کمی بعد دوباره تلاش کنید."}
+              comment.append("## ارسال پیامک ناموفق بود")
+              comment.append("")
+              comment.append("خطای HTTP %d: %s" % (e.code, detail or e.reason))
+              if e.code in hints:
+                  comment.append(hints[e.code])
+              print("http error %d" % e.code, file=sys.stderr)
+              with open("comment.md", "w", encoding="utf-8") as f:
+                  f.write("\n".join(comment) + "\n")
+              sys.exit(1)
+          except Exception as e:
+              comment.append("## ارسال پیامک ناموفق بود")
+              comment.append("")
+              comment.append("خطا: " + str(e))
+              print("send error: %s" % e, file=sys.stderr)
+              with open("comment.md", "w", encoding="utf-8") as f:
+                  f.write("\n".join(comment) + "\n")
+              sys.exit(1)
+
+          with open("comment.md", "w", encoding="utf-8") as f:
+              f.write("\n".join(comment) + "\n")
+          PY
+
+      - name: Comment result on issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          if [ -f comment.md ]; then
+            gh issue comment "$ISSUE_NUMBER" --body-file comment.md
+          fi
+
+      - name: Close issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue close "$ISSUE_NUMBER" --reason completed || true

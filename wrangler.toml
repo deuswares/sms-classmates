@@ -1,0 +1,20 @@
+name = "sms-classmates"
+main = "worker.js"
+compatibility_date = "2026-12-10"
+
+# KV namespace for registered members (key = "m:09xxxxxxxxx",
+# value = JSON {name, createdAt}). The "m:" prefix keeps member keys apart
+# from rate-limit keys ("rl:...") and "last_broadcast" in the same namespace.
+# Create it in the Cloudflare dashboard (Workers & Pages -> KV -> Create
+# namespace) or with:
+#   wrangler kv namespace create MEMBERS
+# then replace the id below with the id Cloudflare gives you.
+[[kv_namespaces]]
+binding = "MEMBERS"
+id = "41680ce2c99846b38a3787f931931fc2"
+
+# Secrets are NOT stored here. Set them with:
+#   wrangler secret put SMSIR_API_KEY
+#   wrangler secret put SMSIR_LINE_NUMBER
+#   wrangler secret put BROADCAST_PASSWORD   (optional â€” leave unset for open broadcast)
+#   wrangler secret put ALLOWED_ORIGIN       (optional â€” e.g. https://deuswares.github.io)
