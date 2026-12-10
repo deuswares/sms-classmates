@@ -7,7 +7,7 @@ A mobile-first static site (GitHub Pages) where classmates register with their n
 ## What it does (v2)
 
 1. **Registration:** anyone who opens the site enters their name and Iranian mobile number and becomes a member. Numbers are validated and normalized with the same rule in the site and in the Worker (`09xxxxxxxxx`, `+989xxxxxxxxx`, `989xxxxxxxxx`, `00989xxxxxxxxx` all become `09xxxxxxxxx`; Persian/Arabic digits are converted to Latin digits).
-2. **Member list:** a compact list shows every registered member's name and mobile number.
+2. **Member list:** a compact list shows every registered member's name and mobile number. Members who ticked "don't show my number" at registration are shown with `***` instead of their number.
 3. **Broadcast:** anyone can write a news update and send it to **all members** with one button, with a live character counter, SMS-part count, credit estimate, ready-made templates, and scheduled send.
 
 ## Architecture
@@ -22,8 +22,8 @@ Cloudflare Worker + KV  (API key and sender line in secrets; members in KV)
 api.sms.ir  (POST /v1/send/bulk)
 ```
 
-- **The site** shows member names and mobile numbers from the Worker — anyone who opens the site can see them.
-- **The Worker** holds the API key and sender line number in its own secrets and stores members in KV (key = `m:` + normalized mobile, value = `{name, createdAt}`).
+- **The site** shows member names and mobile numbers from the Worker — anyone who opens the site can see them, except members who chose to hide their number at registration — those are shown as `***`.
+- **The Worker** holds the API key and sender line number in its own secrets and stores members in KV (key = `m:` + normalized mobile, value = `{name, createdAt, hidden}`).
 - **The GitHub Actions path** (owner only) still exists in the repo and reads its list from `classmates.json`; it has no online registration.
 
 ## ⚠️ Important warning — broadcast is open
@@ -42,11 +42,11 @@ Registration stays open for everyone; only sending requires the password.
 
 ## Security notes
 
-**The API key is never in the site files and must never be put there. Phone numbers are never hard-coded in the site files either — they come from the Worker — but they are shown in the member list.**
+**The API key is never in the site files and must never be put there. Phone numbers are never hard-coded in the site files either — they come from the Worker — but they are shown in the member list, unless the member chose to hide their number at registration.**
 
 1. Everything on the site (GitHub Pages) is public; a key inside browser JavaScript would be visible to everyone and could drain your credit.
 2. The site never calls `api.sms.ir` directly (sms.ir sends no CORS headers, so the browser would block the request).
-3. The site fetches member names **and mobile numbers** from the Worker (`GET /members` returns `{name, mobile, joinedAt}`). Anyone who opens the site can see every member's number — that is how the member list was requested; keep the link among classmates only.
+3. The site fetches member names **and mobile numbers** from the Worker (`GET /members` returns `{name, mobile, hidden, joinedAt}`; for members who hid their number, `mobile` is `***`). Anyone who opens the site can see every member's number except the hidden ones — that is how the member list was requested; keep the link among classmates only.
 
 ## Getting the API key and sender line
 

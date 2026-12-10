@@ -164,12 +164,13 @@
       showRegisterError("شماره موبایل ایران باید با 09 شروع شود و ۱۱ رقم باشد.");
       return;
     }
+    var hideNumber = $("reg-hide-number").checked;
     setRegisterBusy(true);
-    logEvent("info", "ثبت‌نام", name + " — " + mobile);
+    logEvent("info", "ثبت‌نام", name + (hideNumber ? " — (شماره پنهان)" : " — " + mobile));
     fetch(base + "/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name, mobile: mobile })
+      body: JSON.stringify({ name: name, mobile: mobile, hideNumber: hideNumber })
     })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
       .then(function (res) {
@@ -186,6 +187,7 @@
         );
         $("reg-name").value = "";
         $("reg-mobile").value = "";
+        $("reg-hide-number").checked = false;
         logEvent("success", "ثبت‌نام انجام شد", res.data.name);
         loadMembers();
       })
@@ -211,7 +213,7 @@
       nameSpan.textContent = m.name;
       var mobileSpan = document.createElement("span");
       mobileSpan.className = "member-mobile";
-      mobileSpan.textContent = m.mobile || "";
+      mobileSpan.textContent = m.hidden ? "***" : (m.mobile || "");
       mobileSpan.dir = "ltr";
       item.appendChild(nameSpan);
       item.appendChild(mobileSpan);

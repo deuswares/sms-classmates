@@ -28,6 +28,10 @@
         <input type="text" id="reg-name" placeholder="مثلاً علی رضایی" autocomplete="name" maxlength="60">
         <label class="field-label" for="reg-mobile">شماره موبایل (ایران)</label>
         <input type="tel" id="reg-mobile" placeholder="09123456789" inputmode="tel" autocomplete="tel" dir="ltr">
+        <label class="hide-number">
+          <input type="checkbox" id="reg-hide-number">
+          <span>شماره من رو نشون نده</span>
+        </label>
         <button type="button" class="btn btn-success" id="register-button">ثبت‌نام</button>
       </div>
       <p class="error" id="register-error" role="alert" hidden></p>
@@ -65,7 +69,7 @@
 
     <!-- More: everything else in one accordion, closed by default -->
     <details class="card" id="more-section" aria-labelledby="more-title">
-      <summary><span class="summary-title" id="more-title">بخش‌های بیشتر</span></summary>
+      <summary><span class="summary-title" id="more-title">بخش‌های بیشتر (دست نزنید)</span></summary>
 
       <div class="more-sub" id="templates-sub">
         <h3>قالب‌های آماده</h3>

@@ -8,8 +8,12 @@
    Each mobile number can register only once; registering the same number
    again returns 409 already_registered, so every number appears once in
    the member list. GET /members returns each member's name, mobile and
-   join date. Members live under keys "m:<mobile>" so rate-limit keys ("rl:...") and
-   "last_broadcast" are never mistaken for members when listing. */
+   join date. A member who ticks "don't show my number" at registration is
+   stored with hidden: true and is returned with mobile "***" and hidden true;
+   the real number is still the KV key, so hidden members still receive
+   broadcasts — only the display is hidden. Members live under keys
+   "m:<mobile>" so rate-limit keys ("rl:...") and "last_broadcast" are never
+   mistaken for members when listing. */
 
 const REG_PER_IP_PER_HOUR = 5;
 const SEND_PER_IP_PER_HOUR = 3;
@@ -129,9 +133,11 @@ async function handleMembers(request, env) {
     try {
       const v = JSON.parse(raw);
       if (typeof v.name === "string") {
+        const hidden = v.hidden === true;
         members.push({
           name: v.name,
-          mobile: k.name.slice(MEMBER_PREFIX.length),
+          mobile: hidden ? "***" : k.name.slice(MEMBER_PREFIX.length),
+          hidden,
           joinedAt: v.createdAt || null,
         });
       }
@@ -161,6 +167,7 @@ async function handleRegister(request, env) {
   if (!mobile) {
     return jsonResponse(request, env, { ok: false, error: "invalid_mobile" }, 400);
   }
+  const hideNumber = body.hideNumber === true;
   const ip = clientIp(request);
   const existingRaw = await env.MEMBERS.get(MEMBER_PREFIX + mobile);
   if (existingRaw) {
@@ -170,7 +177,7 @@ async function handleRegister(request, env) {
     return jsonResponse(request, env, { ok: false, error: "rate_limited" }, 429);
   }
   const createdAt = new Date().toISOString();
-  await env.MEMBERS.put(MEMBER_PREFIX + mobile, JSON.stringify({ name, createdAt }));
+  await env.MEMBERS.put(MEMBER_PREFIX + mobile, JSON.stringify({ name, createdAt, hidden: hideNumber }));
   return jsonResponse(
     request,
     env,
