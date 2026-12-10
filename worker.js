@@ -1,11 +1,14 @@
 /* Cloudflare Worker v2 — trusted backend for the classmates SMS site.
-   The API key and phone numbers live ONLY in Worker secrets / KV (env),
-   never in the site files and never in any response except the caller's own
-   number they just typed. Deploy: paste into a Worker, bind a KV namespace
+   The API key lives ONLY in Worker secrets (env), never in the site files.
+   Member numbers live in KV and are returned by GET /members, so the site
+   shows them in the member list. Deploy: paste into a Worker, bind a KV namespace
    as MEMBERS, and set secrets SMSIR_API_KEY, SMSIR_LINE_NUMBER,
    BROADCAST_PASSWORD (optional), ALLOWED_ORIGIN (optional).
    Routes: GET / or /health, GET /members, GET /status, POST /register, POST /send.
-   Members live under keys "m:<mobile>" so rate-limit keys ("rl:...") and
+   Each mobile number can register only once; registering the same number
+   again returns 409 already_registered, so every number appears once in
+   the member list. GET /members returns each member's name, mobile and
+   join date. Members live under keys "m:<mobile>" so rate-limit keys ("rl:...") and
    "last_broadcast" are never mistaken for members when listing. */
 
 const REG_PER_IP_PER_HOUR = 5;
@@ -126,7 +129,11 @@ async function handleMembers(request, env) {
     try {
       const v = JSON.parse(raw);
       if (typeof v.name === "string") {
-        members.push({ name: v.name, joinedAt: v.createdAt || null });
+        members.push({
+          name: v.name,
+          mobile: k.name.slice(MEMBER_PREFIX.length),
+          joinedAt: v.createdAt || null,
+        });
       }
     } catch {
       continue;
@@ -155,24 +162,19 @@ async function handleRegister(request, env) {
     return jsonResponse(request, env, { ok: false, error: "invalid_mobile" }, 400);
   }
   const ip = clientIp(request);
+  const existingRaw = await env.MEMBERS.get(MEMBER_PREFIX + mobile);
+  if (existingRaw) {
+    return jsonResponse(request, env, { ok: false, error: "already_registered" }, 409);
+  }
   if (await hitRateLimit(env.MEMBERS, "rl:reg:" + ip, REG_PER_IP_PER_HOUR)) {
     return jsonResponse(request, env, { ok: false, error: "rate_limited" }, 429);
   }
-  const existingRaw = await env.MEMBERS.get(MEMBER_PREFIX + mobile);
-  let createdAt = new Date().toISOString();
-  if (existingRaw) {
-    try {
-      const prev = JSON.parse(existingRaw);
-      if (prev.createdAt) createdAt = prev.createdAt;
-    } catch {
-      // keep the new timestamp
-    }
-  }
+  const createdAt = new Date().toISOString();
   await env.MEMBERS.put(MEMBER_PREFIX + mobile, JSON.stringify({ name, createdAt }));
   return jsonResponse(
     request,
     env,
-    { ok: true, registered: true, updated: !!existingRaw, name, mobile },
+    { ok: true, registered: true, updated: false, name, mobile },
     200
   );
 }

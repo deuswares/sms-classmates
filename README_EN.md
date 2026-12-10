@@ -7,13 +7,13 @@ A mobile-first static site (GitHub Pages) where classmates register with their n
 ## What it does (v2)
 
 1. **Registration:** anyone who opens the site enters their name and Iranian mobile number and becomes a member. Numbers are validated and normalized with the same rule in the site and in the Worker (`09xxxxxxxxx`, `+989xxxxxxxxx`, `989xxxxxxxxx`, `00989xxxxxxxxx` all become `09xxxxxxxxx`; Persian/Arabic digits are converted to Latin digits).
-2. **Member list:** the names of all registered members and their join dates are shown — phone numbers are never displayed on the site.
+2. **Member list:** a compact list shows every registered member's name and mobile number.
 3. **Broadcast:** anyone can write a news update and send it to **all members** with one button, with a live character counter, SMS-part count, credit estimate, ready-made templates, and scheduled send.
 
 ## Architecture
 
 ```
-Static site (GitHub Pages — no secrets, no phone numbers)
+Static site (GitHub Pages — no secrets)
         │
         ▼
 Cloudflare Worker + KV  (API key and sender line in secrets; members in KV)
@@ -22,7 +22,7 @@ Cloudflare Worker + KV  (API key and sender line in secrets; members in KV)
 api.sms.ir  (POST /v1/send/bulk)
 ```
 
-- **The site** only ever sees member **names**; there are no phone numbers in the browser.
+- **The site** shows member names and mobile numbers from the Worker — anyone who opens the site can see them.
 - **The Worker** holds the API key and sender line number in its own secrets and stores members in KV (key = `m:` + normalized mobile, value = `{name, createdAt}`).
 - **The GitHub Actions path** (owner only) still exists in the repo and reads its list from `classmates.json`; it has no online registration.
 
@@ -42,11 +42,11 @@ Registration stays open for everyone; only sending requires the password.
 
 ## Security notes
 
-**The API key and the phone numbers are never in the site files and must never be put there.**
+**The API key is never in the site files and must never be put there. Phone numbers are never hard-coded in the site files either — they come from the Worker — but they are shown in the member list.**
 
 1. Everything on the site (GitHub Pages) is public; a key inside browser JavaScript would be visible to everyone and could drain your credit.
 2. The site never calls `api.sms.ir` directly (sms.ir sends no CORS headers, so the browser would block the request).
-3. The site only fetches member **names** from the Worker (`GET /members` never returns numbers).
+3. The site fetches member names **and mobile numbers** from the Worker (`GET /members` returns `{name, mobile, joinedAt}`). Anyone who opens the site can see every member's number — that is how the member list was requested; keep the link among classmates only.
 
 ## Getting the API key and sender line
 
@@ -73,7 +73,7 @@ If you are on Windows, you do not need the manual steps; `setup.bat` does everyt
 3. **It asks you** whether a GitHub repo should also be created and Pages enabled (`y`/`n`, default `n`) — only asked if Git and GitHub CLI are installed. If yes: the repo name (empty means `sms-classmates`) and your GitHub username. The sms.ir line number is asked later, in step [4 of 5], and only if its secret is not already saved.
 4. **Step [1 of 5] — Cloudflare login.** It first checks whether you are already logged in (`wrangler whoami`); if so, it skips the login. Otherwise a browser window opens; sign in to your Cloudflare account. If you are already signed in, this passes quickly.
 5. **Step [2 of 5] — KV namespace.** If the KV id is already in `wrangler.toml`, this step is skipped. Otherwise it first lists the namespaces in your Cloudflare account (`wrangler kv namespace list`) and reuses the one titled `MEMBERS` if it exists; only if there is none does it create a new one with `npx -y wrangler kv namespace create MEMBERS` and writes the returned id into `wrangler.toml`.
-6. **Step [3 of 5] — Deploy.** It first checks whether the Worker is already deployed and healthy: it reads the saved URL from `worker-url.txt`, checks that `worker.js` is unchanged (hash in `worker-hash.txt`), and calls the URL. If all three hold, it skips the deploy. Otherwise it runs `npx -y wrangler deploy`, takes the Worker URL from the output (e.g. `https://sms-classmates.<username>.workers.dev`), writes it into `config.js` (which only holds the public Worker URL — no secrets), saves it to `worker-url.txt`, and records the `worker.js` hash in `worker-hash.txt`. Deploying first matters: the Worker must exist before the secrets are saved, otherwise `wrangler secret put` tries to auto-create the Worker and can fail with a connectivity error. If the deploy itself fails, it checks whether the Worker already exists (`wrangler deployments list`); if it does, it asks for the Worker URL, verifies that it answers, and continues with it instead of stopping.
+6. **Step [3 of 5] — Deploy.** It always runs `npx -y wrangler deploy`, so the latest `worker.js` is live after every run. It takes the Worker URL from the output (e.g. `https://sms-classmates.<username>.workers.dev`), writes it into `config.js` (which only holds the public Worker URL — no secrets), saves it to `worker-url.txt`, and records the `worker.js` hash in `worker-hash.txt`. Deploying first matters: the Worker must exist before the secrets are saved, otherwise `wrangler secret put` tries to auto-create the Worker and can fail with a connectivity error. If the deploy itself fails, it checks whether the Worker already exists (`wrangler deployments list`); if it does, it asks for the Worker URL, verifies that it answers, and continues with it instead of stopping.
 7. **Step [4 of 5] — Secrets.** It first lists the secrets already saved on the Worker (`wrangler secret list`) and only asks for and saves the missing ones; a secret that is already set is left untouched. Each save retries up to 3 times, 5 seconds apart, if the connection is flaky:
    - `SMSIR_API_KEY` — typed in a hidden prompt (PowerShell `Read-Host -AsSecureString`); it is piped straight into `npx -y wrangler secret put SMSIR_API_KEY` in the same call, so it never lands in a batch variable, a file, or on screen.
    - `SMSIR_LINE_NUMBER` — the line number you entered.
@@ -82,7 +82,7 @@ If you are on Windows, you do not need the manual steps; `setup.bat` does everyt
 8. **Step [5 of 5] — GitHub** (only if you asked for it and GitHub CLI exists). It initializes a git repo if needed, sets a local git identity from your GitHub username if git has none, commits the files, creates the public repo with `gh repo create <name> --public --source=. --remote=origin`, pushes to `main`, and enables Pages with `gh api repos/<username>/<repo>/pages -X POST -f "source[branch]=main" -f "source[path]=/"`. Before enabling Pages it checks whether Pages is already on; if the enable call fails it waits 15 seconds and retries once, and if it still fails it prints the API error and the manual steps instead of stopping. At the end it prints the site URL `https://<username>.github.io/<repo>/`.
 9. **Summary.** It prints the Worker URL and the site URL (if any) and the next steps: open the site, register yourself, send one test broadcast, then share the link with your classmates.
 
-**Rerunning `setup.bat` is safe:** it detects what is already done — Cloudflare login, KV namespace (it reuses an existing `MEMBERS` namespace instead of creating a new one), Worker deploy (by saved URL health plus the `worker.js` hash), and each secret — and skips those steps. If the deploy fails but the Worker already exists in Cloudflare, it asks for the Worker URL and continues with it. It repeats the deploy only if `worker.js` changed or the Worker does not answer, and it skips the commit if there is nothing to commit.
+**Rerunning `setup.bat` is safe:** it detects what is already done — Cloudflare login, KV namespace (it reuses an existing `MEMBERS` namespace instead of creating a new one), and each secret — and skips those steps. The Worker is deployed on every run, so the latest `worker.js` is always live. If the deploy fails but the Worker already exists in Cloudflare, it asks for the Worker URL and continues with it. It skips the commit if there is nothing to commit.
 
 **GitHub only:** if the Cloudflare part is already done and you only want to publish the site, run `publish-pages.bat` instead. It does only the GitHub steps — commit, push, enable Pages — and never touches Cloudflare. It needs Git and GitHub CLI (`gh auth login` first).
 
@@ -162,16 +162,15 @@ No extra service; just this repo. It has no online registration; recipients come
 
 ## How to use the site
 
-By default only **Members** and **Broadcast** are shown; **Register**, **History**, and **Settings** are closed accordions — tap a title to open one.
+The panel is ordered: **Register** (green, compact) first, then **Broadcast**, then the compact **Members** list. Everything else — templates, message details, scheduled send, history, settings, service status, and the log — lives inside one closed **More sections** accordion at the end.
 
-1. **Register:** open the site, tap **۱. ثبت‌نام** to open it, enter your name (max 60 characters) and Iranian mobile number, and click **Register**. Registering the same number again updates the stored name instead of creating a duplicate.
-2. **Members:** the list shows every registered member's name and join date, plus the total count. Use **Refresh list** if it looks stale. If no Worker URL is set yet, the site asks you to enter it in Settings first.
-3. **Broadcast:** write the news in the text box. Ready-made templates are available as chips (class reminder, exam reminder, custom). The live stats show characters, SMS parts, recipients, and the estimated credit cost (parts × recipients). SMS parts: Persian 70 characters for the first part and 67 for the following parts; Latin 160 and 153.
-4. **Scheduled send:** optionally pick a date and time. It must be between 1 hour and 365 days in the future; empty means send now.
-5. **Send:** click **Send to all members**. The result shows how many members there were, how many were sent, the packId(s), and the credit spent. If a broadcast password is set on the Worker and you did not enter it, a password row appears inline and you can retry with the password.
-6. **History:** past sends are stored in the browser (localStorage, last 50 entries) with time, recipient count, status, packId, and cost. History is only visible in the same browser.
-7. **Settings:** choose the backend — **Cloudflare Worker** (default), **GitHub Actions**, or **Dry run** (shows exactly what would be sent, without sending anything). The Worker URL can come from `config.js` (generated by `setup.bat`); a URL you save in Settings always wins over `config.js`. The broadcast password is stored only in your own browser.
-8. **Service status:** in the Broadcast card, **Check service status** verifies the Worker address answers, the sms.ir API key is valid, and the sender line is set — before you send. It never shows the key, the line number, or the account credit.
+1. **Register:** enter your name (max 60 characters) and Iranian mobile number, and click **Register**. A number that is already registered is rejected — each number can register only once, so every number appears once in the member list.
+2. **Broadcast:** write the news in the text box and click **Send to all members**. The result shows how many members there were, how many were sent, the packId(s), and the credit spent.
+3. **Send with password:** this option is inside a closed accordion in the Broadcast card and its fields are disabled by default. If a broadcast password is set on the Worker and you did not enter it, sending fails with 401 — the accordion then opens and its fields are enabled so you can enter the password and retry. (You can also save the password in Settings.)
+4. **Members:** a compact list shows every registered member's name and mobile number, plus the total count. Use **Refresh list** if it looks stale. If no Worker URL is set yet, the site asks you to enter it in Settings first.
+5. **More sections:** templates (class reminder, exam reminder, custom), live message details (characters, SMS parts, recipients, estimated credit cost — parts × recipients; Persian 70/67, Latin 160/153), scheduled send (1 hour to 365 days ahead; empty means send now), history (last 50 sends, browser only), settings (backend Worker/GitHub Actions/Dry run, Worker URL, broadcast password), and service status.
+6. **Service status:** in More sections, **Check service status** verifies the Worker address answers, the sms.ir API key is valid, and the sender line is set — before you send. It never shows the key, the line number, or the account credit. If the Worker is too old to have the `/status` route, it tells you to run `setup.bat` to redeploy it.
+7. **Log:** at the end of More sections, the log records everything the site does — page load, member-list loads, registrations, sends, and status checks — with time, level (info/success/error/warn), and details, newest first (last 100, kept in the browser). Use **Copy log** to copy it and send it when reporting a problem.
 
 ## Configuration reference
 
@@ -189,9 +188,9 @@ By default only **Members** and **Broadcast** are shown; **Register**, **History
 | Route | Description |
 |---|---|
 | `GET /` or `GET /health` | Health check; returns `{ok: true, members: <count>}`. |
-| `GET /members` | Returns `{ok: true, total, members: [{name, joinedAt}]}` — names only, never numbers. |
+| `GET /members` | Returns `{ok: true, total, members: [{name, mobile, joinedAt}]}` — names and mobile numbers. |
 | `GET /status` | Diagnostics for the site's status check; returns `{ok: true, worker: true, members, apiKeyConfigured, apiKeyValid, lineConfigured, smsirError}`. It never returns the key, the line number, or the credit. |
-| `POST /register` | Body `{name, mobile}`; returns `{ok: true, registered: true, updated: <bool>, name, mobile}`. |
+| `POST /register` | Body `{name, mobile}`; returns `{ok: true, registered: true, updated: false, name, mobile}`. A number that is already registered gets `409 {ok: false, error: "already_registered"}` — each number can register only once. |
 | `POST /send` | Body `{message, sendDateTime, password}`; returns `{ok: true, total, sent, packIds, cost}`. |
 
 ### Rate limits (in the Worker)

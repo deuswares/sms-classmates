@@ -3,7 +3,8 @@ rem setup.bat — One-click setup for the classmates SMS site (Windows)
 rem The API key and broadcast password are never stored in a variable, file, or on screen;
 rem each is read only inside the same PowerShell call and passed straight to wrangler.
 rem Rerunning is safe: each step first checks whether its work is already done
-rem (login, KV namespace, Worker deploy, each secret) and skips what is done.
+rem (login, KV namespace, each secret) and skips what is done. The Worker is
+rem deployed on every run, so the latest worker.js is always live.
 rem If the KV namespace or the Worker already exist in Cloudflare, their
 rem existing info is reused instead of creating them again.
 chcp 65001 >nul
@@ -131,13 +132,8 @@ echo KV id saved to wrangler.toml.
 :kv_done
 
 echo.
-echo [3 of 5] Checking the Worker deployment...
-powershell -NoProfile -Command "$u = Get-Content worker-url.txt -ErrorAction SilentlyContinue | Select-Object -First 1; $h = Get-Content worker-hash.txt -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $u -or -not $h) { exit 1 }; if ($h.Trim() -ne (Get-FileHash worker.js -Algorithm SHA256).Hash) { exit 1 }; try { $r = Invoke-WebRequest -Uri $u.Trim() -UseBasicParsing -TimeoutSec 15; if ($r.StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
-if errorlevel 1 goto :do_deploy
-echo Worker is already deployed and healthy; skipping deploy.
-goto :deploy_done
-:do_deploy
-echo Deploying the Worker...
+echo [3 of 5] Deploying the Worker...
+echo (The Worker is deployed on every run, so the latest worker.js is always live.)
 call npx -y wrangler deploy > wrangler_deploy.txt 2>&1
 if not errorlevel 1 goto :deploy_ok
 type wrangler_deploy.txt

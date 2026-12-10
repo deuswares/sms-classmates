@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="ثبت‌نام با شماره موبایل و ارسال خبر با پیامک به همه هم‌کلاسی‌ها — با API سایت sms.ir">
-  <title>پیامک به هم‌کلاسی‌ها</title>
+  <meta name="description" content="پنل پیامکی بچه‌های دانشگاه آزاد — ثبت‌نام با شماره موبایل و ارسال خبر با پیامک به همه اعضا">
+  <title>پنل پیامکی بچه‌های دانشگاه آزاد</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -13,89 +13,96 @@
 <body>
   <header class="site-header">
     <div class="container">
-      <h1>پیامک به هم‌کلاسی‌ها</h1>
+      <h1>پنل پیامکی بچه‌های دانشگاه آزاد</h1>
       <p class="subtitle">ثبت‌نام کن، خبر بنویس، پیامک برای همه اعضا می‌رود.</p>
     </div>
   </header>
 
   <main class="container">
-    <!-- Registration -->
-    <details class="card" id="register-section" aria-labelledby="register-title">
-      <summary><span class="summary-title" id="register-title">۱. ثبت‌نام</span></summary>
-      <p class="muted">نام و شماره موبایلت را وارد کن تا عضو شوی و خبرها را با پیامک بگیری.</p>
+    <!-- 1. Registration: green, compact -->
+    <section class="card card-register" id="register-section" aria-labelledby="register-title">
+      <h2 id="register-title">۱. ثبت‌نام</h2>
+      <p class="muted">نام و شماره موبایلت را وارد کن تا عضو شوی.</p>
       <div class="register-form">
         <label class="field-label" for="reg-name">نام و نام خانوادگی</label>
         <input type="text" id="reg-name" placeholder="مثلاً علی رضایی" autocomplete="name" maxlength="60">
         <label class="field-label" for="reg-mobile">شماره موبایل (ایران)</label>
         <input type="tel" id="reg-mobile" placeholder="09123456789" inputmode="tel" autocomplete="tel" dir="ltr">
-        <button type="button" class="btn btn-primary btn-big" id="register-button">ثبت‌نام</button>
+        <button type="button" class="btn btn-success" id="register-button">ثبت‌نام</button>
       </div>
       <p class="error" id="register-error" role="alert" hidden></p>
       <div class="result" id="register-result" aria-live="polite" hidden></div>
-    </details>
-
-    <!-- Members -->
-    <section class="card" id="members-section" aria-labelledby="members-title">
-      <h2 id="members-title">۲. اعضا <span class="badge" id="member-count">۰ نفر</span></h2>
-      <div class="picker-toolbar">
-        <button type="button" class="btn btn-ghost" id="refresh-members">به‌روزرسانی فهرست</button>
-      </div>
-      <p class="muted" id="members-hint" hidden>برای دیدن فهرست اعضا، اول آدرس Worker را در بخش تنظیمات (پایین صفحه) وارد کن.</p>
-      <p class="muted" id="members-empty" hidden>هنوز کسی ثبت‌نام نکرده — اولین نفر باش!</p>
-      <div class="member-list" id="member-list"></div>
     </section>
 
-    <!-- Broadcast -->
+
+    <!-- 2. Broadcast: message + send -->
     <section class="card" id="broadcast-section" aria-labelledby="broadcast-title">
-      <h2 id="broadcast-title">۳. ارسال خبر به همه اعضا</h2>
-      <div class="chips" id="template-chips" aria-label="قالب‌های آماده">
-        <button type="button" class="chip" data-template="class">یادآوری کلاس</button>
-        <button type="button" class="chip" data-template="exam">یادآوری امتحان</button>
-        <button type="button" class="chip" data-template="custom">پیام دلخواه</button>
-      </div>
+      <h2 id="broadcast-title">۲. ارسال پیامک</h2>
       <label class="field-label" for="message">متن خبر</label>
       <textarea id="message" rows="5" maxlength="1000" placeholder="خبر را اینجا بنویسید…"></textarea>
-      <div class="stats" id="message-stats">
-        <span id="stat-chars">۰ کاراکتر</span>
-        <span id="stat-parts">۰ بخش پیامک</span>
-        <span id="stat-recipients">۰ گیرنده</span>
-        <span id="stat-cost">تخمین اعتبار: ۰</span>
-      </div>
-      <p class="hint">پیامک فارسی: بخش اول ۷۰ کاراکتر و بخش‌های بعدی ۶۷ کاراکتر. پیامک انگلیسی: بخش اول ۱۶۰ و بخش‌های بعدی ۱۵۳ کاراکتر. هزینه تقریبی = تعداد بخش × تعداد اعضا.</p>
-
-      <label class="field-label" for="send-datetime">ارسال زمان‌دار (اختیاری)</label>
-      <input type="datetime-local" id="send-datetime">
-      <p class="hint">خالی بماند یعنی ارسال فوری. ارسال زمان‌دار باید بین ۱ ساعت تا ۳۶۵ روز آینده باشد.</p>
-
-      <div class="inline-password" id="send-password-row" hidden>
-        <label class="field-label" for="send-password">رمز ارسال</label>
-        <input type="password" id="send-password" placeholder="رمز ارسال تعریف‌شده در Worker" autocomplete="off">
-        <button type="button" class="btn btn-primary" id="send-with-password">ارسال با رمز</button>
-      </div>
-
       <button type="button" class="btn btn-primary btn-big" id="send-button">ارسال برای همه اعضا</button>
       <p class="error" id="form-error" role="alert" hidden></p>
       <div class="result" id="send-result" aria-live="polite" hidden></div>
 
-      <div class="status-check">
-        <p class="hint">قبل از ارسال، می‌توانی وضعیت سرویس را بررسی کنی: آدرس Worker، کلید API و شماره خط.</p>
-        <button type="button" class="btn btn-ghost" id="check-status">بررسی وضعیت سرویس</button>
-        <div class="status-list" id="status-list" aria-live="polite" hidden></div>
-        <p class="error" id="status-error" role="alert" hidden></p>
-      </div>
+      <details class="password-details" id="send-password-details">
+        <summary><span class="summary-title">ارسال با رمز</span></summary>
+        <label class="field-label" for="send-password">رمز ارسال</label>
+        <input type="password" id="send-password" placeholder="رمز ارسال تعریف‌شده در Worker" autocomplete="off" disabled>
+        <button type="button" class="btn btn-primary" id="send-with-password" disabled>ارسال با رمز</button>
+      </details>
     </section>
 
-    <!-- History -->
-    <details class="card" id="history-section" aria-labelledby="history-title">
-      <summary><span class="summary-title" id="history-title">تاریخچه ارسال</span></summary>
-      <p class="muted" id="history-empty">هنوز خبری ارسال نشده است. تاریخچه فقط در همین مرورگر ذخیره می‌شود.</p>
-      <ul class="history-list" id="history-list"></ul>
-      <button type="button" class="btn btn-ghost" id="clear-history">پاک کردن تاریخچه</button>
-    </details>
+    <!-- 3. Members: compact, name + mobile -->
+    <section class="card" id="members-section" aria-labelledby="members-title">
+      <h2 id="members-title">۳. اعضا <span class="badge" id="member-count">۰ نفر</span></h2>
+      <div class="picker-toolbar">
+        <button type="button" class="btn btn-ghost" id="refresh-members">به‌روزرسانی فهرست</button>
+      </div>
+      <p class="muted" id="members-hint" hidden>برای دیدن فهرست اعضا، اول آدرس Worker را در بخش تنظیمات وارد کن — در «بخش‌های بیشتر» در پایین صفحه.</p>
+      <p class="muted" id="members-empty" hidden>هنوز کسی ثبت‌نام نکرده — اولین نفر باش!</p>
+      <div class="member-list" id="member-list"></div>
+    </section>
 
-    <!-- Settings -->
-    <details class="card" id="settings-section" aria-labelledby="settings-title">
-      <summary><span class="summary-title" id="settings-title">تنظیمات</span></summary>
+    <!-- More: everything else in one accordion, closed by default -->
+    <details class="card" id="more-section" aria-labelledby="more-title">
+      <summary><span class="summary-title" id="more-title">بخش‌های بیشتر</span></summary>
+
+      <div class="more-sub" id="templates-sub">
+        <h3>قالب‌های آماده</h3>
+        <div class="chips" id="template-chips" aria-label="قالب‌های آماده">
+          <button type="button" class="chip" data-template="class">یادآوری کلاس</button>
+          <button type="button" class="chip" data-template="exam">یادآوری امتحان</button>
+          <button type="button" class="chip" data-template="custom">پیام دلخواه</button>
+        </div>
+      </div>
+
+      <div class="more-sub" id="message-details-sub">
+        <h3>جزئیات پیام</h3>
+        <div class="stats" id="message-stats">
+          <span id="stat-chars">۰ کاراکتر</span>
+          <span id="stat-parts">۰ بخش پیامک</span>
+          <span id="stat-recipients">۰ گیرنده</span>
+          <span id="stat-cost">تخمین اعتبار: ۰</span>
+        </div>
+        <p class="hint">پیامک فارسی: بخش اول ۷۰ کاراکتر و بخش‌های بعدی ۶۷ کاراکتر. پیامک انگلیسی: بخش اول ۱۶۰ و بخش‌های بعدی ۱۵۳ کاراکتر. هزینه تقریبی = تعداد بخش × تعداد اعضا.</p>
+      </div>
+
+      <div class="more-sub" id="schedule-sub">
+        <h3>ارسال زمان‌دار</h3>
+        <label class="field-label" for="send-datetime">ارسال زمان‌دار (اختیاری)</label>
+        <input type="datetime-local" id="send-datetime">
+        <p class="hint">خالی بماند یعنی ارسال فوری. ارسال زمان‌دار باید بین ۱ ساعت تا ۳۶۵ روز آینده باشد.</p>
+      </div>
+
+      <div class="more-sub" id="history-section">
+        <h3 id="history-title">تاریخچه ارسال</h3>
+        <p class="muted" id="history-empty">هنوز خبری ارسال نشده است. تاریخچه فقط در همین مرورگر ذخیره می‌شود.</p>
+        <ul class="history-list" id="history-list"></ul>
+        <button type="button" class="btn btn-ghost" id="clear-history">پاک کردن تاریخچه</button>
+      </div>
+
+      <div class="more-sub" id="settings-section">
+        <h3 id="settings-title">تنظیمات</h3>
       <div class="field-label">روش ارسال (بک‌اند)</div>
       <div class="mode-toggle" role="group" aria-label="روش ارسال پیام">
         <label class="mode-option">
@@ -129,6 +136,26 @@
         <p class="hint">در این روش، گیرنده‌ها از فایل classmates.json خوانده می‌شوند و ثبت‌نام آنلاین ندارد.</p>
       </div>
       <p class="hint">تنظیمات فقط در همین مرورگر ذخیره می‌شود. کلید API و شماره‌ها هیچ‌وقت اینجا وارد نمی‌شوند؛ آن‌ها در Secretهای Worker یا گیت‌هاب نگهداری می‌شوند.</p>
+      </div>
+
+      <div class="more-sub" id="status-sub">
+        <h3>بررسی وضعیت سرویس</h3>
+        <p class="hint">آدرس Worker، کلید API و شماره خط را قبل از ارسال بررسی می‌کند.</p>
+        <button type="button" class="btn btn-ghost" id="check-status">بررسی وضعیت سرویس</button>
+        <div class="status-list" id="status-list" aria-live="polite" hidden></div>
+        <p class="error" id="status-error" role="alert" hidden></p>
+      </div>
+
+      <div class="more-sub" id="log-section">
+        <h3>لاگ</h3>
+        <p class="hint">همه‌ی اتفاق‌های سایت اینجا ثبت می‌شود؛ اگر چیزی کار نکرد، لاگ را کپی کن و بفرست.</p>
+        <div class="log-toolbar">
+          <button type="button" class="btn btn-ghost" id="copy-log">کپی لاگ</button>
+          <button type="button" class="btn btn-ghost" id="clear-log">پاک کردن لاگ</button>
+        </div>
+        <div class="log-list" id="log-list" aria-live="polite"></div>
+        <p class="muted" id="log-empty">هنوز چیزی ثبت نشده است.</p>
+      </div>
     </details>
   </main>
 

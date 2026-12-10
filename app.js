@@ -10,7 +10,7 @@
   var FA = "fa-IR";
   var MAX_MESSAGE = 1000;
 
-  var members = []; // [{name, joinedAt}] — فقط نام، هرگز شماره
+  var members = []; // [{name, mobile, joinedAt}]
   var classmates = []; // [{id, name}] — فقط برای مسیر GitHub Actions
 
   var $ = function (id) { return document.getElementById(id); };
@@ -109,6 +109,7 @@
     switch (code) {
       case "invalid_name": return "نام را وارد کنید (حداکثر ۶۰ حرف).";
       case "invalid_mobile": return "شماره موبایل ایران باید با 09 شروع شود و ۱۱ رقم باشد.";
+      case "already_registered": return "این شماره موبایل قبلاً ثبت شده است.";
       case "invalid_message": return "متن خبر را بنویسید (حداکثر ۱۰۰۰ حرف).";
       case "invalid_schedule": return "ارسال زمان‌دار باید بین ۱ ساعت تا ۳۶۵ روز آینده باشد.";
       case "wrong_password": return "رمز ارسال اشتباه است یا وارد نشده.";
@@ -164,6 +165,7 @@
       return;
     }
     setRegisterBusy(true);
+    logEvent("info", "ثبت‌نام", name + " — " + mobile);
     fetch(base + "/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -174,20 +176,23 @@
         setRegisterBusy(false);
         if (!res.data.ok) {
           showRegisterError(workerErrorText(res.data, "ثبت‌نام انجام نشد (HTTP " + res.status + ")"));
+          logEvent("error", "ثبت‌نام انجام نشد", workerErrorText(res.data, "HTTP " + res.status));
           return;
         }
         showRegisterResult(
           '<div class="result-title">خوش آمدی، ' + escapeHtml(res.data.name) + '!</div>' +
-          "<p>" + (res.data.updated ? "اطلاعاتت به‌روزرسانی شد." : "ثبت‌نامت انجام شد؛ خبرها را با پیامک می‌گیری.") + "</p>",
+          "<p>ثبت‌نامت انجام شد؛ خبرها را با پیامک می‌گیری.</p>",
           true
         );
         $("reg-name").value = "";
         $("reg-mobile").value = "";
+        logEvent("success", "ثبت‌نام انجام شد", res.data.name);
         loadMembers();
       })
       .catch(function (err) {
         setRegisterBusy(false);
         showRegisterError("ارتباط با Worker برقرار نشد: " + err.message);
+        logEvent("error", "ثبت‌نام انجام نشد", "ارتباط با Worker برقرار نشد: " + err.message);
       });
   }
 
@@ -204,13 +209,12 @@
       var nameSpan = document.createElement("span");
       nameSpan.className = "member-name";
       nameSpan.textContent = m.name;
-      var dateSpan = document.createElement("span");
-      dateSpan.className = "member-date";
-      dateSpan.textContent = m.joinedAt
-        ? new Date(m.joinedAt).toLocaleDateString(FA)
-        : "";
+      var mobileSpan = document.createElement("span");
+      mobileSpan.className = "member-mobile";
+      mobileSpan.textContent = m.mobile || "";
+      mobileSpan.dir = "ltr";
       item.appendChild(nameSpan);
-      item.appendChild(dateSpan);
+      item.appendChild(mobileSpan);
       list.appendChild(item);
     });
     updateStats();
@@ -228,6 +232,7 @@
       hint.hidden = false;
       members = [];
       renderMembers();
+      logEvent("warn", "فهرست اعضا بارگذاری نشد", "آدرس Worker تنظیم نشده");
       return;
     }
     hint.hidden = true;
@@ -240,12 +245,14 @@
           members = [];
         }
         renderMembers();
+        logEvent("success", "فهرست اعضا بارگذاری شد", fa(members.length) + " عضو");
       })
-      .catch(function () {
+      .catch(function (err) {
         members = [];
         renderMembers();
         $("members-hint").hidden = false;
         $("members-hint").textContent = "فهرست اعضا بارگذاری نشد؛ آدرس Worker را در تنظیمات چک کن.";
+        logEvent("error", "فهرست اعضا بارگذاری نشد", "ارتباط با Worker برقرار نشد: " + err.message);
       });
   }
 
@@ -426,6 +433,7 @@
       "<p>بخش پیامک: " + fa(parts) + " — تخمین اعتبار: " + fa(parts * count) + "</p>" +
       "<p>زمان ارسال: " + escapeHtml(sched) + "</p>";
     showResult(html, true);
+    logEvent("success", "تست خشک انجام شد", fa(count) + " گیرنده — " + fa(parts) + " بخش پیامک");
     addHistory({
       time: new Date().toISOString(),
       mode: "bulk",
@@ -474,6 +482,7 @@
       "<p>برگه ساخت Issue در گیت‌هاب باز شد. دکمه <b>Submit new issue</b> را بزنید تا گردش‌کار (workflow) پیامک را بفرستد؛ نتیجه به‌صورت کامنت در همان Issue نوشته می‌شود و Issue بسته می‌شود.</p>",
       true
     );
+    logEvent("info", "Issue گیت‌هاب باز شد", fa(classmates.length) + " گیرنده");
     addHistory({
       time: new Date().toISOString(),
       mode: "bulk",
@@ -507,15 +516,22 @@
         var data = res.data;
         if (!data.ok) {
           if (data.error === "wrong_password" && !retry) {
-            $("send-password-row").hidden = false;
+            var det = $("send-password-details");
+            det.open = true;
+            $("send-password").disabled = false;
+            $("send-with-password").disabled = false;
             $("send-password").focus();
             showError("برای ارسال، رمز لازم است. رمز را وارد کن و «ارسال با رمز» را بزن.");
+            logEvent("warn", "ارسال انجام نشد", "رمز ارسال لازم است");
           } else {
             showError(workerErrorText(data, "ارسال ناموفق بود (HTTP " + res.status + ")"));
+            logEvent("error", "ارسال انجام نشد", workerErrorText(data, "HTTP " + res.status));
           }
           return;
         }
-        $("send-password-row").hidden = true;
+        $("send-password-details").open = false;
+        $("send-password").disabled = true;
+        $("send-with-password").disabled = true;
         var html = '<div class="result-title">خبر برای همه اعضا ارسال شد</div>' +
           "<p>تعداد اعضا: <b>" + fa(data.total) + "</b> نفر — ارسال‌شده: <b>" + fa(data.sent) + "</b></p>";
         if (Array.isArray(data.packIds) && data.packIds.length) {
@@ -528,6 +544,7 @@
           html += '<p class="hint">به بعضی شماره‌ها نرسید؛ ممکن است در بلاک‌لیست باشند یا شماره‌شان نامعتبر باشد.</p>';
         }
         showResult(html, true);
+        logEvent("success", "خبر ارسال شد", "ارسال‌شده: " + fa(data.sent) + "/" + fa(data.total) + " — اعتبار: " + fa(data.cost != null ? data.cost : 0));
         addHistory({
           time: new Date().toISOString(),
           mode: "bulk",
@@ -541,6 +558,7 @@
       .catch(function (err) {
         setSending(false);
         showResult('<div class="result-title">خطای شبکه</div><p>ارتباط با Worker برقرار نشد: ' + escapeHtml(err.message) + "</p>", false);
+        logEvent("error", "ارسال انجام نشد", "ارتباط با Worker برقرار نشد: " + err.message);
       });
   }
 
@@ -571,12 +589,19 @@
       return;
     }
     setStatusBusy(true);
+    logEvent("info", "بررسی وضعیت سرویس", base);
     fetch(base + "/status")
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
       .then(function (res) {
         setStatusBusy(false);
         if (!res.data.ok) {
-          errEl.textContent = workerErrorText(res.data, "بررسی وضعیت انجام نشد (HTTP " + res.status + ")");
+          if (res.data.error === "not_found") {
+            errEl.textContent = "ورکر قدیمی است و مسیر بررسی وضعیت را ندارد؛ setup.bat را اجرا کن تا ورکر به‌روز شود.";
+            logEvent("error", "بررسی وضعیت سرویس انجام نشد", "ورکر قدیمی است (مسیر /status ندارد)");
+          } else {
+            errEl.textContent = workerErrorText(res.data, "بررسی وضعیت انجام نشد (HTTP " + res.status + ")");
+            logEvent("error", "بررسی وضعیت سرویس انجام نشد", workerErrorText(res.data, "HTTP " + res.status));
+          }
           errEl.hidden = false;
           return;
         }
@@ -602,11 +627,19 @@
         );
         list.innerHTML = html;
         list.hidden = false;
+        logEvent(
+          "success",
+          "بررسی وضعیت سرویس",
+          "کلید API: " + (d.apiKeyValid === true ? "معتبر" : d.apiKeyValid === false ? "نامعتبر" : "بررسی نشد") +
+          " — شماره خط: " + (d.lineConfigured ? "ثبت شده" : "ثبت نشده") +
+          " — " + fa(d.members) + " عضو"
+        );
       })
       .catch(function (err) {
         setStatusBusy(false);
         errEl.textContent = "ارتباط با Worker برقرار نشد: " + err.message + " — اگر VPN خاموش است، ممکن است آدرس Worker از این شبکه در دسترس نباشد.";
         errEl.hidden = false;
+        logEvent("error", "بررسی وضعیت سرویس انجام نشد", "ارتباط با Worker برقرار نشد: " + err.message);
       });
   }
 
@@ -616,6 +649,7 @@
     if (built.error) { showError(built.error); return; }
     var payload = built.payload;
     var settings = saveSettings();
+    logEvent("info", "ارسال خبر", fa(recipientCount()) + " گیرنده — " + fa(payload.message.length) + " کاراکتر");
     if (settings.backend === "dry") sendDryRun(payload);
     else if (settings.backend === "github") sendViaGitHub(payload, settings);
     else sendViaWorker(payload, settings, false);
@@ -631,12 +665,90 @@
     onSend();
   }
 
+  /* ---------- professional log ---------- */
+
+  var LOG_KEY = "sms_log_v1";
+  var LOG_MAX = 100;
+
+  function loadLog() {
+    try { return JSON.parse(localStorage.getItem(LOG_KEY)) || []; }
+    catch (e) { return []; }
+  }
+
+  function saveLog(items) {
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(items)); } catch (e) {}
+  }
+
+  /* level: info | success | error | warn. Newest first, kept in localStorage. */
+  function logEvent(level, message, detail) {
+    var items = loadLog();
+    items.unshift({
+      time: new Date().toISOString(),
+      level: level,
+      message: message,
+      detail: detail || ""
+    });
+    items = items.slice(0, LOG_MAX);
+    saveLog(items);
+    renderLog();
+  }
+
+  function renderLog() {
+    var items = loadLog();
+    var list = $("log-list");
+    $("log-empty").hidden = items.length > 0;
+    list.innerHTML = "";
+    items.forEach(function (entry) {
+      var row = document.createElement("div");
+      row.className = "log-entry log-" + entry.level;
+      var time = document.createElement("span");
+      time.className = "log-time";
+      time.textContent = new Date(entry.time).toLocaleTimeString(FA);
+      time.dir = "ltr";
+      var msg = document.createElement("span");
+      msg.className = "log-msg";
+      msg.textContent = entry.message + (entry.detail ? " — " + entry.detail : "");
+      row.appendChild(time);
+      row.appendChild(msg);
+      list.appendChild(row);
+    });
+  }
+
+  function copyLog() {
+    var items = loadLog();
+    var text = items.map(function (e) {
+      return "[" + new Date(e.time).toLocaleString(FA) + "] " + e.level.toUpperCase() + ": " +
+        e.message + (e.detail ? " — " + e.detail : "");
+    }).join("\n") || "لاگ خالی است.";
+    var btn = $("copy-log");
+    function done(ok) {
+      btn.textContent = ok ? "کپی شد ✓" : "کپی نشد";
+      setTimeout(function () { btn.textContent = "کپی لاگ"; }, 2000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    } else {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        done(ok);
+      } catch (e) { done(false); }
+    }
+  }
+
   /* ---------- init ---------- */
 
   function init() {
-    applySettings(loadSettings());
+    var boot = loadSettings();
+    logEvent("info", "سایت بارگذاری شد", workerBase(boot) ? "Worker: " + workerBase(boot) : "آدرس Worker تنظیم نشده");
+    applySettings(boot);
     loadClassmates();
     renderHistory();
+    renderLog();
     initTemplates();
 
     $("register-button").addEventListener("click", onRegister);
@@ -645,6 +757,11 @@
     $("send-button").addEventListener("click", onSend);
     $("check-status").addEventListener("click", onCheckStatus);
     $("send-with-password").addEventListener("click", onSendWithPassword);
+    $("copy-log").addEventListener("click", copyLog);
+    $("clear-log").addEventListener("click", function () {
+      saveLog([]);
+      renderLog();
+    });
     $("clear-history").addEventListener("click", function () {
       saveHistory([]);
       renderHistory();

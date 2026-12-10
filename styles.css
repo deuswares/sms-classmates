@@ -113,6 +113,86 @@ details.card[open] summary::after { transform: rotate(180deg); }
 .status-row.ok .status-mark { color: var(--success); }
 .status-row.bad .status-mark { color: var(--danger); }
 
+/* Register card: green, compact */
+.card-register {
+  border-color: #166534;
+  background: linear-gradient(180deg, rgba(22, 163, 74, 0.12), var(--card));
+  padding: 1rem;
+}
+.card-register h2 { color: #4ade80; margin-bottom: 0.5rem; }
+.card-register .register-form { gap: 0; }
+
+.btn-success {
+  background: #16a34a;
+  color: #fff;
+  font-weight: 900;
+  margin-top: 0.75rem;
+}
+.btn-success:hover { background: #15803d; }
+.btn-success:disabled { opacity: 0.55; cursor: wait; }
+
+/* Password sub-accordion inside the broadcast card (disabled by default) */
+.password-details {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--amber);
+  border-radius: 10px;
+}
+.password-details summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.password-details summary::-webkit-details-marker { display: none; }
+.password-details summary .summary-title { font-size: 1rem; font-weight: 700; flex: 1; }
+.password-details summary::after {
+  content: "";
+  border: 0.35rem solid transparent;
+  border-top-color: var(--muted);
+  margin-top: 0.35rem;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+.password-details[open] summary::after { transform: rotate(180deg); }
+.password-details .field-label { margin-top: 0.75rem; }
+.password-details input:disabled, .password-details button:disabled { opacity: 0.5; }
+
+/* Sub-sections inside the "more" accordion */
+.more-sub h3 { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700; }
+.more-sub + .more-sub {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--card-border);
+}
+
+/* Professional log */
+.log-toolbar { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+.log-list {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 0.25rem;
+}
+.log-entry {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  background: var(--bg-soft);
+  border: 1px solid var(--input-border);
+  border-inline-start: 3px solid var(--muted);
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+}
+.log-entry.log-success { border-inline-start-color: var(--success); }
+.log-entry.log-error { border-inline-start-color: var(--danger); }
+.log-entry.log-warn { border-inline-start-color: var(--amber); }
+.log-time { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.log-msg { word-break: break-word; }
+
 .muted { color: var(--muted); }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0.5rem 0 0; }
 .error { color: var(--danger); font-weight: 700; margin: 0.75rem 0 0; }
@@ -363,7 +443,7 @@ textarea { resize: vertical; min-height: 120px; }
 
 .member-list {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.35rem;
   max-height: 320px;
   overflow-y: auto;
   padding: 0.25rem;
@@ -377,19 +457,10 @@ textarea { resize: vertical; min-height: 120px; }
   background: var(--bg-soft);
   border: 1px solid var(--input-border);
   border-radius: 10px;
-  padding: 0.6rem 0.85rem;
+  padding: 0.45rem 0.75rem;
 }
 
 .member-name { font-weight: 700; }
-.member-date { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.member-mobile { color: var(--muted); font-size: 0.9rem; white-space: nowrap; direction: ltr; }
 
-.inline-password {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0.75rem 0;
-  padding: 0.75rem;
-  border: 1px dashed var(--amber);
-  border-radius: 10px;
-}
 
-.inline-password .field-label { margin-top: 0; }
