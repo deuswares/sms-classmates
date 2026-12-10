@@ -208,6 +208,11 @@
     members.forEach(function (m) {
       var item = document.createElement("div");
       item.className = "member-item";
+      var avatar = document.createElement("span");
+      avatar.className = "member-avatar";
+      avatar.textContent = m.name ? m.name.trim().charAt(0) : "؟";
+      var info = document.createElement("div");
+      info.className = "member-info";
       var nameSpan = document.createElement("span");
       nameSpan.className = "member-name";
       nameSpan.textContent = m.name;
@@ -215,8 +220,10 @@
       mobileSpan.className = "member-mobile";
       mobileSpan.textContent = m.hidden ? "***" : (m.mobile || "");
       mobileSpan.dir = "ltr";
-      item.appendChild(nameSpan);
-      item.appendChild(mobileSpan);
+      info.appendChild(nameSpan);
+      info.appendChild(mobileSpan);
+      item.appendChild(avatar);
+      item.appendChild(info);
       list.appendChild(item);
     });
     updateStats();
